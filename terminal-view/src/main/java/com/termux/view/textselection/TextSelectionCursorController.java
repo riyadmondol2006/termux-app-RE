@@ -187,7 +187,10 @@ public class TextSelectionCursorController implements CursorController {
                 menu.add(Menu.NONE, ACTION_SELECT_ALL, 3, R.string.text_selection_select_all).setShowAsAction(show);
                 TextSelectionActionProvider actionProvider = terminalView.getTextSelectionActionProvider();
                 if (actionProvider != null) actionProvider.onCreateTextSelectionActions(terminalView, menu);
-                menu.add(Menu.NONE, ACTION_MORE, Integer.MAX_VALUE, R.string.text_selection_more);
+                // The menu order must contain a valid category in its upper 16 bits, otherwise
+                // MenuBuilder throws "order does not contain a valid category." Use an order in
+                // the Menu.NONE category (upper 16 bits are 0) that still sorts last.
+                menu.add(Menu.NONE, ACTION_MORE, Short.MAX_VALUE, R.string.text_selection_more);
                 return true;
             }
 
