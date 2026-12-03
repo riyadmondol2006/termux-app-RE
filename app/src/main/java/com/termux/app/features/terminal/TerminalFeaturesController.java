@@ -116,11 +116,29 @@ public final class TerminalFeaturesController {
             return true;
         }
 
-        // Ctrl+Shift+O: type in the other pane of the split screen.
-        if (event.getKeyCode() == KeyEvent.KEYCODE_O && event.isCtrlPressed() && event.isShiftPressed() && !event.isAltPressed()
-            && mSplitScreenController.isSplit()) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0)
-                mSplitScreenController.focusSecondaryPane(false);
+        // Ctrl+Shift+O: move the focus to the next pane of the split screen, or open the split
+        // screen with a new session next to the current one.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_O && event.isCtrlPressed() && event.isShiftPressed() && !event.isAltPressed()) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                if (mSplitScreenController.isSplit())
+                    mSplitScreenController.focusNextPane();
+                else
+                    mSplitScreenController.open();
+            }
+            return true;
+        }
+
+        // Ctrl+Shift+M: maximize the focused pane so it takes most of the space,
+        // or restore pane sizes if already maximized.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_M && event.isCtrlPressed() && event.isShiftPressed() && !event.isAltPressed()) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                if (mSplitScreenController.isSplit()) {
+                    if (mSplitScreenController.isMaximized())
+                        mSplitScreenController.restorePaneSizes();
+                    else
+                        mSplitScreenController.maximizePane();
+                }
+            }
             return true;
         }
         return false;
