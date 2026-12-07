@@ -83,4 +83,5 @@
     <string name="settings_general_summary">App behavior, update checks and other general settings</string>
     <string name="feature_theme_background_failed">Could not use that image</string>
     <string name="feature_theme_save_failed">Could not save the theme</string>
+    <string name="feature_theme_no_file_picker">No app is available to choose a file. Turn on the system Files app, or install a file manager, and try again.</string>
 </resources>

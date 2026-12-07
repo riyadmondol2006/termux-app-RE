@@ -1,6 +1,7 @@
 package com.termux.app.features.theme;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -181,10 +182,10 @@ public class ThemeStudioActivity extends AppCompatActivity {
         setupName();
         setupFont();
         setupCursor();
-        findViewById(R.id.feature_theme_pick_background).setOnClickListener(v -> mBackgroundLauncher.launch(new String[]{"image/*"}));
+        findViewById(R.id.feature_theme_pick_background).setOnClickListener(v -> launchPicker(mBackgroundLauncher, new String[]{"image/*"}));
         findViewById(R.id.feature_theme_clear_background).setOnClickListener(v -> clearBackground());
-        findViewById(R.id.feature_theme_import).setOnClickListener(v -> mImportLauncher.launch(new String[]{"application/json", "text/*", "*/*"}));
-        findViewById(R.id.feature_theme_export).setOnClickListener(v -> mExportLauncher.launch(mEditing.id + ".json"));
+        findViewById(R.id.feature_theme_import).setOnClickListener(v -> launchPicker(mImportLauncher, new String[]{"application/json", "text/*", "*/*"}));
+        findViewById(R.id.feature_theme_export).setOnClickListener(v -> launchPicker(mExportLauncher, mEditing.id + ".json"));
         mDeleteButton.setOnClickListener(v -> confirmDelete());
         findViewById(R.id.feature_theme_save).setOnClickListener(v -> saveTheme());
         findViewById(R.id.feature_theme_apply).setOnClickListener(v -> applyTheme());
@@ -264,7 +265,7 @@ public class ThemeStudioActivity extends AppCompatActivity {
             }
         });
         findViewById(R.id.feature_theme_import_font).setOnClickListener(v ->
-            mFontLauncher.launch(new String[]{"font/*", "application/x-font-ttf", "application/font-sfnt", "*/*"}));
+            launchPicker(mFontLauncher, new String[]{"font/*", "application/x-font-ttf", "application/font-sfnt", "*/*"}));
         refreshPreview();
     }
 
@@ -637,6 +638,18 @@ public class ThemeStudioActivity extends AppCompatActivity {
             out.write(buffer, 0, read);
         }
         return new String(out.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Open the system file picker with {@code launcher}. Some devices have it disabled or removed,
+     * like with the Files app turned off, and then the launch throws instead of returning nothing.
+     */
+    private <I> void launchPicker(@NonNull ActivityResultLauncher<I> launcher, @NonNull I input) {
+        try {
+            launcher.launch(input);
+        } catch (ActivityNotFoundException e) {
+            toast(getString(R.string.feature_theme_no_file_picker));
+        }
     }
 
     private void toast(@NonNull String message) {
