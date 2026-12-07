@@ -443,7 +443,14 @@ public class UpdateManagerActivity extends AppCompatActivity implements UpdateMa
                 } catch (ActivityNotFoundException e) {
                     mWaitingForInstallPermission = false;
                     Logger.logStackTraceWithMessage(LOG_TAG, "Failed to open the settings for installing unknown apps", e);
-                    startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+                    // Devices without the page for this app, like some TV builds, may lack this one too.
+                    try {
+                        startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+                    } catch (ActivityNotFoundException securitySettingsError) {
+                        Logger.logStackTraceWithMessage(LOG_TAG, "Failed to open the security settings", securitySettingsError);
+                        Logger.showToast(this, getString(R.string.feature_system_update_permission_no_settings,
+                            TermuxConstants.TERMUX_APP_NAME), true);
+                    }
                 }
             })
             .show();
