@@ -116,6 +116,7 @@
     <string name="feature_system_update_permission_title">Allow installing updates</string>
     <string name="feature_system_update_permission_message">Android needs your permission for %1$s to install apps (\"Install unknown apps\"). It is only used to install the update you chose. Turn on \"Allow from this source\" on the next screen, then come back.</string>
     <string name="feature_system_update_permission_open">Open settings</string>
+    <string name="feature_system_update_permission_no_settings">The system settings for installing apps could not be opened. Allow %1$s to install unknown apps in the system settings, then try again.</string>
     <string name="feature_system_update_error_network">Could not download from GitHub: %1$s</string>
     <string name="feature_system_update_error_no_apk">This release has no APK for this device (%1$s). Open the release page to download one manually.</string>
     <string name="feature_system_update_error_untrusted">The release points to a file that is not part of the releases of this app, so it was not downloaded: %1$s</string>
