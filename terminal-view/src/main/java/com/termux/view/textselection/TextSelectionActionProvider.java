@@ -18,7 +18,11 @@ public interface TextSelectionActionProvider {
     /** The first item id and order that can be used for the added actions. */
     int FIRST_ACTION_ID = 100;
 
-    /** Add the actions to {@code menu}, with ids and orders from {@link #FIRST_ACTION_ID}. */
+    /**
+     * Add the actions to {@code menu}, with ids and orders from {@link #FIRST_ACTION_ID}. Orders
+     * must be below 0xFFFF: Android takes the top 16 bits of an order as the item's category and
+     * throws for an invalid one, and 0xFFFF is the order of the more action shown last.
+     */
     void onCreateTextSelectionActions(@NonNull TerminalView terminalView, @NonNull Menu menu);
 
     /**

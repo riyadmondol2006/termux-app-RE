@@ -35,6 +35,20 @@ public class TextSelectionCursorController implements CursorController {
     public final int ACTION_MORE = 3;
     public final int ACTION_SELECT_ALL = 4;
 
+    /*
+     * The orders of the toolbar actions. Android takes the top 16 bits of an order as the category
+     * of the item and throws for one that is not a Menu.CATEGORY_* constant, so every order must
+     * be at most 0xFFFF to stay in the default container category. Actions added by a
+     * TextSelectionActionProvider use orders from TextSelectionActionProvider.FIRST_ACTION_ID,
+     * which are between select all and more.
+     */
+    static final int ORDER_COPY = 1;
+    static final int ORDER_PASTE = 2;
+    static final int ORDER_SELECT_ALL = 3;
+    static final int ORDER_MORE = 0xFFFF;
+
+    private static final String LOG_TAG = "TextSelectionCursorController";
+
     public TextSelectionCursorController(TerminalView terminalView) {
         this.terminalView = terminalView;
         mStartHandle = new TextSelectionHandleView(terminalView, this, TextSelectionHandleView.LEFT);
@@ -182,12 +196,21 @@ public class TextSelectionCursorController implements CursorController {
                 int show = MenuItem.SHOW_AS_ACTION_IF_ROOM | MenuItem.SHOW_AS_ACTION_WITH_TEXT;
 
                 ClipboardManager clipboard = (ClipboardManager) terminalView.getContext().getSystemService(Context.CLIPBOARD_SERVICE);
-                menu.add(Menu.NONE, ACTION_COPY, 1, R.string.copy_text).setShowAsAction(show);
-                menu.add(Menu.NONE, ACTION_PASTE, 2, R.string.paste_text).setEnabled(clipboard != null && clipboard.hasPrimaryClip()).setShowAsAction(show);
-                menu.add(Menu.NONE, ACTION_SELECT_ALL, 3, R.string.text_selection_select_all).setShowAsAction(show);
+                menu.add(Menu.NONE, ACTION_COPY, ORDER_COPY, R.string.copy_text).setShowAsAction(show);
+                menu.add(Menu.NONE, ACTION_PASTE, ORDER_PASTE, R.string.paste_text).setEnabled(clipboard != null && clipboard.hasPrimaryClip()).setShowAsAction(show);
+                menu.add(Menu.NONE, ACTION_SELECT_ALL, ORDER_SELECT_ALL, R.string.text_selection_select_all).setShowAsAction(show);
                 TextSelectionActionProvider actionProvider = terminalView.getTextSelectionActionProvider();
-                if (actionProvider != null) actionProvider.onCreateTextSelectionActions(terminalView, menu);
-                menu.add(Menu.NONE, ACTION_MORE, Integer.MAX_VALUE, R.string.text_selection_more);
+                if (actionProvider != null) {
+                    // The added actions are extras, so a failure in them must not crash the
+                    // app on every long press. Copy, paste and more still work without them.
+                    try {
+                        actionProvider.onCreateTextSelectionActions(terminalView, menu);
+                    } catch (RuntimeException e) {
+                        if (terminalView.mClient != null)
+                            terminalView.mClient.logStackTraceWithMessage(LOG_TAG, "Failed to add the text selection actions", e);
+                    }
+                }
+                menu.add(Menu.NONE, ACTION_MORE, ORDER_MORE, R.string.text_selection_more);
                 return true;
             }
 
