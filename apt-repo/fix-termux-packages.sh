@@ -32,6 +32,13 @@
 #   repository has no file list yet, it uses the official main repository's file list with the
 #   prefix replaced by the build's prefix, so it suggests the same packages as Termux. The root
 #   and x11 lists are empty, since those repositories don't exist for other package names.
+# - Libtool archives (.la) of downloaded dependencies can name .la files that weren't downloaded:
+#   a package with a static library gets its .la files moved to a -static subpackage, which isn't
+#   a dependency, but a package without one keeps its .la file, which names the .la files of the
+#   libraries it links to. libxrender's libXrender.la names libX11.la of libx11-static, so
+#   building libxft (for git through tk) failed with "libX11.la is not a valid libtool archive".
+#   After the dependencies are installed, a missing .la file named in another one is replaced by
+#   the -l flag of its library, which is all that libtool needs from it.
 #
 # Usage: fix-termux-packages.sh <termux-packages dir>
 
@@ -157,6 +164,39 @@ termux_step_pre_configure() {
 }
 EOF
 echo "command-not-found uses the official file list with the build's prefix"
+
+### Libtool archives that name missing ones
+DEPS=scripts/build/termux_step_get_dependencies.sh
+grep -q '^termux_step_get_dependencies() {' "$DEPS" || fail "termux_step_get_dependencies not found in $DEPS"
+grep -q 'termux_re_la_upstream_termux_step_get_dependencies' "$DEPS" && fail "$DEPS is already patched"
+cat >> "$DEPS" <<'EOF'
+
+# Termux RE: added by apt-repo/fix-termux-packages.sh of the Termux RE app repository. Replace
+# .la files that libtool archives name but that weren't installed with -l flags, see there.
+eval "termux_re_la_upstream_$(declare -f termux_step_get_dependencies)"
+termux_step_get_dependencies() {
+	termux_re_la_upstream_termux_step_get_dependencies "$@"
+	termux_re_fix_libtool_archives
+}
+
+termux_re_fix_libtool_archives() {
+	local la dep name
+	for la in "$TERMUX_PREFIX"/lib/*.la; do
+		[ -f "$la" ] || continue
+		for dep in $(sed -n "s/^dependency_libs='\(.*\)'$/\1/p" "$la"); do
+			case "$dep" in
+				/*.la) [ -e "$dep" ] && continue ;;
+				*) continue ;;
+			esac
+			name="$(basename "$dep" .la)"
+			sed -i "s|[[:space:]]${dep//./\\.}\([[:space:]']\)| -l${name#lib}\1|g" "$la"
+			echo "Termux RE: $(basename "$la") names the missing $(basename "$dep"), using -l${name#lib} instead"
+		done
+	done
+	return 0
+}
+EOF
+echo "Libtool archives that name missing ones use -l flags instead"
 
 ### termux-tools paths
 TOOLS=packages/termux-tools/build.sh
