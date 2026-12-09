@@ -3,8 +3,6 @@ package com.termux.view;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Typeface;
@@ -825,18 +823,12 @@ public final class TerminalView extends View {
         }
     }
 
-    /** Paste the text in the primary clip of the clipboard to the terminal. */
+    /**
+     * Paste the text of the clipboard to the terminal. The session client pastes it, like for the
+     * paste action of the text selection, so the app can ask before pasting text that would run.
+     */
     private void pasteFromClipboard() {
-        ClipboardManager clipboardManager = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboardManager == null) return;
-        ClipData clipData = clipboardManager.getPrimaryClip();
-        if (clipData != null && clipData.getItemCount() > 0) {
-            ClipData.Item clipItem = clipData.getItemAt(0);
-            if (clipItem != null) {
-                CharSequence text = clipItem.coerceToText(getContext());
-                if (!TextUtils.isEmpty(text)) mEmulator.paste(text.toString());
-            }
-        }
+        if (mTermSession != null) mTermSession.onPasteTextFromClipboard();
     }
 
     @Override

@@ -826,8 +826,9 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (!session.isRunning()) return;
 
         String text = ShareUtils.getTextStringFromClipboardIfSet(mActivity, true);
+        // Asks first if the text could run commands as soon as it is pasted.
         if (text != null)
-            session.getEmulator().paste(text);
+            com.termux.app.features.terminal.clipboard.PasteGuardDialog.paste(mActivity, session, text, null);
     }
 
 }

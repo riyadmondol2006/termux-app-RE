@@ -275,8 +275,12 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (!mActivity.isVisible()) return;
 
         String text = ShareUtils.getTextStringFromClipboardIfSet(mActivity, true);
-        if (text != null)
-            mActivity.getTerminalView().mEmulator.paste(text);
+        if (text == null) return;
+        // Paste into the session of the view that asked, like a split screen pane clicked with the
+        // middle mouse button, or into the current one for the extra keys. Asks first if the
+        // text could run commands as soon as it is pasted.
+        TerminalSession target = session != null ? session : mActivity.getTerminalView().getCurrentSession();
+        com.termux.app.features.terminal.clipboard.PasteGuardDialog.paste(mActivity, target, text, null);
     }
 
     @Override

@@ -9,6 +9,7 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
 
 import com.termux.R;
+import com.termux.app.features.terminal.clipboard.PasteGuardPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 @Keep
@@ -60,6 +61,9 @@ class TerminalIOPreferencesDataStore extends PreferenceDataStore {
             case "soft_keyboard_enabled_only_if_no_hardware":
                 mPreferences.setSoftKeyboardEnabledOnlyIfNoHardware(value);
                 break;
+            case PasteGuardPreferences.SETTINGS_KEY_ENABLED:
+                PasteGuardPreferences.setEnabled(mContext, value);
+                break;
             default:
                 break;
         }
@@ -74,6 +78,8 @@ class TerminalIOPreferencesDataStore extends PreferenceDataStore {
                 return mPreferences.isSoftKeyboardEnabled();
             case "soft_keyboard_enabled_only_if_no_hardware":
                 return mPreferences.isSoftKeyboardEnabledOnlyIfNoHardware();
+            case PasteGuardPreferences.SETTINGS_KEY_ENABLED:
+                return PasteGuardPreferences.isEnabled(mContext);
             default:
                 return false;
         }
