@@ -4,6 +4,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.terminal.TerminalColorScheme;
+import com.termux.terminal.TextStyle;
+
 import org.junit.Test;
 
 import java.util.LinkedHashMap;
@@ -62,6 +65,40 @@ public class ThemeManagerLogicTest {
         // A key that only starts with the same text is another setting.
         assertEquals("terminal-cursor-style-x=1\nterminal-cursor-style=underline\n",
             TermuxThemeManager.editProperties("terminal-cursor-style-x=1\n", changes));
+    }
+
+    @Test
+    public void colorSchemeOfATheme() {
+        TermuxTheme theme = BundledThemes.all().get(5);
+        TerminalColorScheme scheme = TermuxThemeManager.toColorScheme(theme);
+        assertEquals(theme.foreground, scheme.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND]);
+        assertEquals(theme.background, scheme.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND]);
+        assertEquals(theme.cursor, scheme.mDefaultColors[TextStyle.COLOR_INDEX_CURSOR]);
+        for (int i = 0; i < TermuxTheme.ANSI_COUNT; i++) assertEquals("color" + i, theme.ansi[i], scheme.mDefaultColors[i]);
+        // The rest of the 256 color table is the default one.
+        TerminalColorScheme defaults = new TerminalColorScheme();
+        for (int i = TermuxTheme.ANSI_COUNT; i < 256; i++) assertEquals("color" + i, defaults.mDefaultColors[i], scheme.mDefaultColors[i]);
+    }
+
+    @Test
+    public void themePropertiesHaveAllColors() {
+        TermuxTheme theme = BundledThemes.defaultTheme();
+        java.util.Properties properties = theme.toProperties();
+        assertEquals(3 + TermuxTheme.ANSI_COUNT, properties.size());
+        assertEquals(TermuxTheme.toHex(theme.background), properties.getProperty("background"));
+        assertEquals(TermuxTheme.toHex(theme.ansi[15]), properties.getProperty("color15"));
+    }
+
+    @Test
+    public void savedThemeIdsCanOnlyNameFilesInTheThemesDirectory() {
+        assertTrue(TermuxThemeManager.isSavedThemeId("user-my-theme"));
+        assertTrue(TermuxThemeManager.isSavedThemeId("re-ocean-imported"));
+        assertTrue(TermuxThemeManager.isSavedThemeId("custom-12.3"));
+        assertFalse(TermuxThemeManager.isSavedThemeId("../shared_prefs/x"));
+        assertFalse(TermuxThemeManager.isSavedThemeId(".."));
+        assertFalse(TermuxThemeManager.isSavedThemeId("a/b"));
+        assertFalse(TermuxThemeManager.isSavedThemeId("dracula theme"));
+        assertFalse(TermuxThemeManager.isSavedThemeId(""));
     }
 
     @Test

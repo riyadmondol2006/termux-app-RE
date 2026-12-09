@@ -61,6 +61,16 @@ public final class TermuxTheme {
         return b.toString();
     }
 
+    /** The colors as the properties of a colors.properties file, see {@link #toColorsProperties()}. */
+    @NonNull public Properties toProperties() {
+        Properties p = new Properties();
+        p.setProperty("foreground", toHex(foreground));
+        p.setProperty("background", toHex(background));
+        p.setProperty("cursor", toHex(cursor));
+        for (int i = 0; i < ANSI_COUNT; i++) p.setProperty("color" + i, toHex(ansi[i]));
+        return p;
+    }
+
     /** Build a theme from parsed colors.properties; missing entries fall back to {@code fallback}. */
     @NonNull public static TermuxTheme fromProperties(@NonNull String id, @NonNull String name, @NonNull Properties props, @NonNull TermuxTheme fallback) {
         TermuxTheme t = fallback.copy(id, name);

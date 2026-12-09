@@ -61,7 +61,7 @@ Theme Studio edits terminal and ANSI colors, fonts, cursor style and background 
 
 **Shortcuts:** None.
 
-**Related settings:** Theme Studio writes the active terminal color, font, cursor and font-size configuration. Choosing a background image also saves that choice separately.
+**Related settings:** Theme Studio writes the active terminal color, font, cursor and font-size configuration. Choosing a background image also saves that choice separately. Terminal profiles can use a bundled or saved theme for their own sessions, see [Terminal profiles](#terminal-profiles).
 
 **Limits:** Bundled themes are read-only; save a copy before editing one. Font size is 6–96 dp. Theme imports are limited to 256 KiB. Existing color and font files are backed up before they are replaced.
 
@@ -106,7 +106,7 @@ Workspaces group terminal sessions without changing the shells themselves. Works
 
 ### Terminal profiles
 
-A terminal profile is a reusable starting setup for a session. It can set the shell, working directory, startup commands, font size, color-scheme ID and whether it is the default profile.
+A terminal profile is a reusable starting setup for a session. It can set the shell, working directory, startup commands, colors, font size and whether it is the default profile, so an "ssh prod" profile can look different from a local shell.
 
 **Open:** **Tools → Terminal profiles**, **Settings → Sessions → Manage profiles**, or long-press **New session** in the drawer.
 
@@ -116,14 +116,16 @@ A terminal profile is a reusable starting setup for a session. It can set the sh
 - Choose the default login shell or an installed bash, zsh, fish or sh shell.
 - Set a working directory; `~` and `$HOME` are supported.
 - Add commands to run after shell startup and set a profile as the default.
+- Choose **Colors**: **Default (terminal colors)** or a bundled or saved Theme Studio theme. Only the sessions of the profile use it; the rest of the terminal keeps its colors.
+- Set a font size that is used while a session of the profile is shown.
 - Long-press **New session** to start with a profile, start without one, create a named session, or open a failsafe session.
 - Start a session with a profile from the home screen or Quick Settings, see [Session shortcuts](#session-shortcuts).
 
 **Shortcuts:** None specific to profiles.
 
-**Related settings:** **Settings → Sessions → Manage profiles** opens the same profile manager. Profile commands run after global startup commands.
+**Related settings:** **Settings → Sessions → Manage profiles** opens the same profile manager. Profile commands run after global startup commands. Themes saved in Theme Studio appear in **Colors**; changing a saved theme also changes the sessions of the profiles that use it.
 
-**Limits:** Profile font size is 4–64 dp. A color-scheme ID is saved with the profile but is not currently applied when its session opens. Startup commands are not run for failsafe, plugin or command sessions. Generated files are kept under `~/.termux/re/`; your shell dotfiles are not rewritten.
+**Limits:** Profile font size is 4–64 dp. Profile colors replace the terminal colors, background and cursor color of its sessions, and the terminal toolbar and extra keys follow the shown session; fonts and background images are not per profile. Programs can still change colors with escape sequences, and color resets such as `reset` or OSC 104, and reloading the terminal style, go back to the profile's colors. If a profile's theme is deleted, its sessions use the terminal colors. In split screen, each pane shows its own session's colors, but both panes use the terminal font size. Pinch zoom changes the terminal font size, so a session with a profile font size goes back to it when it is shown again. Startup commands are not run for failsafe, plugin or command sessions. Generated files are kept under `~/.termux/re/`; your shell dotfiles are not rewritten.
 
 ### Session shortcuts
 
@@ -176,7 +178,7 @@ Session persistence restores your session, workspace and split-screen layout aft
 
 **Shortcuts:** None.
 
-**Related settings:** The transcript default is 1,000 lines and the maximum is 5,000. Saved state includes sessions, workspaces, splits and profile/session metadata.
+**Related settings:** The transcript default is 1,000 lines and the maximum is 5,000. Saved state includes sessions, workspaces, splits and profile/session metadata, so restored sessions get the colors and font size of their profile again.
 
 **Limits:** The app restores sessions and their layout, not the in-memory state of running processes. At most eight sessions are supported.
 

@@ -46,12 +46,12 @@
 
     <!-- Profiles -->
     <string name="feature_sessions_profiles_title">Terminal profiles</string>
-    <string name="feature_sessions_profiles_summary">Shell, working directory, startup commands and font size for new sessions</string>
+    <string name="feature_sessions_profiles_summary">Shell, working directory, startup commands, colors and font size for new sessions</string>
     <string name="feature_sessions_title_new_profile">New profile</string>
     <string name="feature_sessions_title_edit_profile">Edit profile</string>
     <string name="feature_sessions_action_new_profile">New profile</string>
     <string name="feature_sessions_action_save">Save</string>
-    <string name="feature_sessions_msg_no_profiles">No profiles yet. A profile starts sessions with a shell, working directory, startup commands and font size. Start sessions from a profile by long pressing New session in the drawer.</string>
+    <string name="feature_sessions_msg_no_profiles">No profiles yet. A profile starts sessions with a shell, working directory, startup commands, colors and font size. Start sessions from a profile by long pressing New session in the drawer.</string>
     <string name="feature_sessions_profile_name">Name</string>
     <string name="feature_sessions_profile_unnamed">Unnamed profile</string>
     <string name="feature_sessions_profile_shell">Shell</string>
@@ -62,9 +62,12 @@
     <string name="feature_sessions_profile_startup_commands">Startup commands</string>
     <string name="feature_sessions_profile_startup_commands_help">Run by the shell when the session starts, after the global startup commands</string>
     <string name="feature_sessions_profile_font_size">Font size (dp)</string>
-    <string name="feature_sessions_profile_font_size_help">Empty for the terminal font size</string>
-    <string name="feature_sessions_profile_color_scheme">Color scheme</string>
-    <string name="feature_sessions_profile_color_scheme_help">Color scheme id for themes</string>
+    <string name="feature_sessions_profile_font_size_help">Empty for the terminal font size. In split screen, the terminal font size is used.</string>
+    <string name="feature_sessions_profile_color_scheme">Colors</string>
+    <string name="feature_sessions_profile_color_scheme_help">A theme from Theme Studio, only for the sessions of this profile</string>
+    <string name="feature_sessions_profile_color_scheme_default">Default (terminal colors)</string>
+    <string name="feature_sessions_profile_color_scheme_not_found">%1$s (theme not found)</string>
+    <string name="feature_sessions_profile_colors_value">%1$s colors</string>
     <string name="feature_sessions_profile_use_for_new_sessions">Use for New session</string>
     <string name="feature_sessions_profile_default">Used for New session</string>
     <plurals name="feature_sessions_profile_startup_command_count">
