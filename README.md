@@ -193,6 +193,8 @@ Android 12 and later kill "phantom" processes (child processes of apps) when the
 
   On Android 12L and 13 you can also run `adb shell settings put global settings_enable_monitor_phantom_procs false`.
 
+Open **Tools → Device check** in the app to see whether the killer is on, with a button or the adb commands for your Android version. After a shell is killed with signal 9, the terminal also shows a line pointing there.
+
 These settings can be reset by system updates. For background, see upstream issue [#2366](https://github.com/termux/termux-app/issues/2366) and [Phantom, cached and empty processes](https://github.com/agnostic-apollo/Android-Docs/blob/master/en/docs/apps/processes/phantom-cached-and-empty-processes.md).
 
 ## Building

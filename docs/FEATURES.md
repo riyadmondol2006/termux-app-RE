@@ -41,6 +41,7 @@ Hardware shortcuts need a hardware keyboard. Setting `disable-hardware-keyboard-
   - [System monitor](#system-monitor)
   - [Floating terminal](#floating-terminal)
   - [Update manager](#update-manager)
+  - [Device check](#device-check)
 
 ## Appearance
 
@@ -549,3 +550,23 @@ Update manager checks the project's GitHub releases, downloads a suitable APK an
 **Related settings:** **Check for updates** controls automatic checks. **Check for updates now** starts a manual check. Release builds automatically check at most every six hours when the terminal opens.
 
 **Limits:** Downloads continue if the screen closes, but only while the current app process remains alive. Advertised size and SHA-256 are validated when supplied; if no checksum is published, the screen says the APK was not checksum-verified. Android still requires installation confirmation and a matching app signature. This is not a silent update or a Play Store update.
+
+### Device check
+
+Device check explains why Android stops shells, which shows up in the terminal as `[Process completed (signal 9) - press Enter]`, and how to prevent it. It checks the phantom process killer of Android 12 and later, battery optimization, the wake lock, notifications, the storage permission and the free space in `$PREFIX`.
+
+**Open:** **Tools → Device check**, **Settings → Advanced / Debugging → Device check**, or follow the line that appears in the terminal after a shell was killed with signal 9.
+
+**Main actions:**
+
+- Read one line per check: `[ok]` is fine, `[!!]` is a problem, `[??]` means Android didn't let the app read it, and `[--]` is optional.
+- Fix a problem with its button, which opens the right Android settings screen, such as **Open developer options** for **Disable child process restrictions** on Android 14 and later, or **Turn off battery optimization**.
+- Copy the adb commands for a problem, like the ones that turn off the phantom process killer, and run them on a computer.
+- Acquire the wake lock, or request the storage permission.
+- Use **Check again** or come back from Android settings to run the checks again, and **Copy report** to copy all results for a bug report.
+
+**Shortcuts:** None.
+
+**Related settings:** None. The checks read Android settings; they don't change them.
+
+**Limits:** Android doesn't let apps read the phantom process limit, so the screen assumes the default of 32 while the killer is on. To show the real limit, grant the app two permissions from a computer: `adb shell pm grant com.termux.re android.permission.DUMP` and `adb shell pm grant com.termux.re android.permission.PACKAGE_USAGE_STATS`. The terminal line only appears for shells killed by signal 9 by something other than the app; closing a session or **Kill process** don't add it. If Android stops the whole app, its sessions are gone and nothing can be shown. Settings changed with adb can be reset by system updates. Some device makers add their own battery restrictions that the app can't see.
