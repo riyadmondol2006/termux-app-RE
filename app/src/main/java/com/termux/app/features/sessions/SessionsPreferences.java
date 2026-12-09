@@ -33,6 +33,7 @@ public final class SessionsPreferences {
     public static final String KEY_NOTIFICATION_SETTINGS = "notification_settings";
 
     public static final String KEY_MANAGE_PROFILES = "manage_profiles";
+    public static final String KEY_NEW_SESSION_TILE = "new_session_tile";
 
     /** Restoring the session layout is cheap and the data is not sensitive, so it is on by default. */
     public static final boolean DEFAULT_RESTORE_SESSIONS = true;

@@ -14,6 +14,7 @@ Hardware shortcuts need a hardware keyboard. Setting `disable-hardware-keyboard-
 - [Sessions](#sessions)
   - [Session workspaces](#session-workspaces)
   - [Terminal profiles](#terminal-profiles)
+  - [Session shortcuts](#session-shortcuts)
   - [Startup automation](#startup-automation)
   - [Session persistence](#session-persistence)
   - [Terminal notifications](#terminal-notifications)
@@ -116,12 +117,31 @@ A terminal profile is a reusable starting setup for a session. It can set the sh
 - Set a working directory; `~` and `$HOME` are supported.
 - Add commands to run after shell startup and set a profile as the default.
 - Long-press **New session** to start with a profile, start without one, create a named session, or open a failsafe session.
+- Start a session with a profile from the home screen or Quick Settings, see [Session shortcuts](#session-shortcuts).
 
 **Shortcuts:** None specific to profiles.
 
 **Related settings:** **Settings → Sessions → Manage profiles** opens the same profile manager. Profile commands run after global startup commands.
 
 **Limits:** Profile font size is 4–64 dp. A color-scheme ID is saved with the profile but is not currently applied when its session opens. Startup commands are not run for failsafe, plugin or command sessions. Generated files are kept under `~/.termux/re/`; your shell dotfiles are not rewritten.
+
+### Session shortcuts
+
+Launcher shortcuts and a Quick Settings tile start a new session without opening the terminal first. A launcher shortcut starts a session with a terminal profile; the tile starts a session like **New session**.
+
+**Open:** Long-press the Termux RE icon on the home screen for the profile shortcuts. Add the **New session** tile with **Settings → Sessions → New session tile** on Android 13 and later, or by editing the Quick Settings panel.
+
+**Main actions:**
+
+- Tap a profile shortcut to start a session with that profile and show the terminal.
+- Drag a profile shortcut to the home screen to keep it there.
+- Tap the **New session** tile to start a session with the profile marked **Use for New session**, or without a profile if none is. On a locked device, Android asks you to unlock first.
+
+**Shortcuts:** Launcher shortcuts need Android 7.1 or later and a launcher that supports app shortcuts.
+
+**Related settings:** Shortcuts follow **Settings → Sessions → Manage profiles**. They are updated when a profile is saved or deleted: the profile used for **New session** comes first, then the other profiles in the order of the profile list.
+
+**Limits:** Up to three profile shortcuts are published, fewer if the launcher allows fewer next to the app's built-in **New session**, **Failsafe session** and **Settings** shortcuts. Most launchers show four shortcuts in total, built-in ones first. Shortcuts of deleted profiles that were dragged to the home screen are disabled; if one still runs, it starts a normal session. The eight-session limit applies. Shortcuts and the tile only carry a profile id and open a screen that other apps can't use, so they can't be used to run commands.
 
 ### Startup automation
 

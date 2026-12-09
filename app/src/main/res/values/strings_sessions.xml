@@ -78,6 +78,18 @@
     <string name="feature_sessions_profile_copy_name">%1$s (copy)</string>
     <string name="feature_sessions_title_delete_profile">Delete profile \"%1$s\"?</string>
 
+    <!-- Launcher shortcuts of profiles and the New session tile -->
+    <string name="feature_sessions_shortcut_long_label">New session: %1$s</string>
+    <string name="feature_sessions_shortcut_profile_deleted">This profile was deleted</string>
+    <string name="feature_sessions_tile_label">New session</string>
+    <string name="feature_sessions_shortcuts_title">Launcher shortcuts</string>
+    <string name="feature_sessions_shortcuts_summary">Long press the app icon on the home screen to start a session with a profile: the profile used for New session first, then the first profiles in the list. Drag a shortcut to the home screen to keep it there.</string>
+    <string name="feature_sessions_tile_title">New session tile</string>
+    <string name="feature_sessions_tile_summary_add">Add a Quick Settings tile that starts a session like the New session button</string>
+    <string name="feature_sessions_tile_summary_manual">To start a session from Quick Settings, edit the Quick Settings panel and drag the New session tile into it</string>
+    <string name="feature_sessions_msg_tile_already_added">The New session tile is already in Quick Settings</string>
+    <string name="feature_sessions_msg_tile_add_failed">Failed to add the tile. Edit the Quick Settings panel and drag the New session tile into it.</string>
+
     <!-- New session dialog -->
     <string name="feature_sessions_title_new_session">New session</string>
     <string name="feature_sessions_new_session_plain">Without profile</string>
