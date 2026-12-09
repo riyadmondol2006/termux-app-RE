@@ -69,6 +69,9 @@ public final class TerminalSession extends TerminalOutput {
     /** The exit status of the shell process. Only valid if ${@link #mShellPid} is -1. */
     int mShellExitStatus;
 
+    /** If {@link #finishIfRunning()} sent SIGKILL to the shell, so the app itself killed it. */
+    private boolean mFinishRequested;
+
     /**
      * The file descriptor referencing the master half of a pseudo-terminal pair, resulting from calling
      * {@link JNI#createSubprocess(String, String, String[], String[], int[], int, int, int, int)}.
@@ -259,8 +262,11 @@ public final class TerminalSession extends TerminalOutput {
         return mEmulator;
     }
 
-    /** Notify the {@link #mClient} that the screen has changed. */
-    protected void notifyScreenUpdate() {
+    /**
+     * Notify the {@link #mClient} that the screen has changed. Public so that text appended to the
+     * emulator from outside, like a note after the exit line of a finished session, is shown.
+     */
+    public void notifyScreenUpdate() {
         mClient.onTextChanged(this);
     }
 
@@ -275,6 +281,9 @@ public final class TerminalSession extends TerminalOutput {
         // The shell is only started once the session is shown, and until then its pid is 0. Sending
         // a signal to pid 0 would send it to the process group of the app and kill the app itself.
         if (isRunning() && mShellPid > 0) {
+            synchronized (this) {
+                mFinishRequested = true;
+            }
             try {
                 Os.kill(mShellPid, OsConstants.SIGKILL);
             } catch (ErrnoException e) {
@@ -308,6 +317,14 @@ public final class TerminalSession extends TerminalOutput {
     /** Only valid if not {@link #isRunning()}. */
     public synchronized int getExitStatus() {
         return mShellExitStatus;
+    }
+
+    /**
+     * If the app killed the shell with {@link #finishIfRunning()}, like when the user closed the
+     * session, as opposed to the shell being killed by something else, like Android.
+     */
+    public synchronized boolean isFinishRequested() {
+        return mFinishRequested;
     }
 
     @Override

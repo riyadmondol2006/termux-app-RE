@@ -311,6 +311,12 @@
             android:label="@string/feature_system_update_title"
             android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
 
+        <activity
+            android:name=".app.features.system.doctor.DeviceCheckActivity"
+            android:exported="false"
+            android:label="@string/feature_device_check_title"
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
+
         <receiver
             android:name=".app.features.system.update.InstallResultReceiver"
             android:exported="false" />

@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.TermuxService;
+import com.termux.app.features.system.doctor.KillHint;
 import com.termux.app.features.sessions.SessionNotifications;
 import com.termux.app.features.sessions.SessionPersistence;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
@@ -31,6 +32,12 @@ public class TermuxTerminalSessionServiceClient extends TermuxTerminalSessionCli
             termuxSession.getExecutionCommand().mPid = pid;
 
         SessionPersistence.onSessionStarted(mService, terminalSession);
+    }
+
+    @Override
+    public void onSessionFinished(@NonNull TerminalSession finishedSession) {
+        // The activity is not bound, so the line is shown when the user comes back to the session.
+        KillHint.appendIfKilled(mService, finishedSession);
     }
 
     @Override

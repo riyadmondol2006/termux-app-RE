@@ -131,4 +131,75 @@
     <string name="feature_system_update_notification_title">Confirm the update</string>
     <string name="feature_system_update_notification_text">Tap to continue installing the update of Termux RE.</string>
 
+    <!-- Device check -->
+    <string name="feature_device_check_title">Device check</string>
+    <string name="feature_device_check_summary">Why Android stops shells with signal 9, and how to prevent it</string>
+    <string name="feature_device_check_settings_summary">Why shells end with signal 9, and how to fix it</string>
+    <string name="feature_device_check_kill_hint">[Signal 9 usually means Android stopped the shell. See Tools > Device check.]</string>
+    <string name="feature_device_check_device">Termux RE %1$s on Android %2$s (API %3$d), %4$s</string>
+    <string name="feature_device_check_checking">Checking…</string>
+    <string name="feature_device_check_no_problems">No problems found.</string>
+    <plurals name="feature_device_check_problems">
+        <item quantity="one">%d problem found.</item>
+        <item quantity="other">%d problems found.</item>
+    </plurals>
+    <plurals name="feature_device_check_unknowns">
+        <item quantity="one">%d check could not be read.</item>
+        <item quantity="other">%d checks could not be read.</item>
+    </plurals>
+    <string name="feature_device_check_checked_at">Checked at %1$s. Checks run again when you come back to this screen.</string>
+    <string name="feature_device_check_legend">[ok] fine  [!!] problem  [??] unknown  [--] optional</string>
+    <string name="feature_device_check_refresh">Check again</string>
+    <string name="feature_device_check_copy_report">Copy report</string>
+    <string name="feature_device_check_copied">Copied</string>
+    <string name="feature_device_check_adb_label">On a computer with adb:</string>
+    <string name="feature_device_check_shell_label">In the terminal:</string>
+    <plurals name="feature_device_check_copy_commands">
+        <item quantity="one">Copy command</item>
+        <item quantity="other">Copy commands</item>
+    </plurals>
+    <string name="feature_device_check_wake_lock_failed">Android did not allow acquiring the wake lock now. Use the button in the Termux RE notification instead.</string>
+    <string name="feature_device_check_open_failed">No settings screen for this was found on this device.</string>
+
+    <string name="feature_device_check_phantom_title">Phantom process killer</string>
+    <string name="feature_device_check_phantom_not_applicable">Not on this Android version. It was added in Android 12.</string>
+    <string name="feature_device_check_phantom_off">Off. Android does not limit the processes that apps start.</string>
+    <string name="feature_device_check_phantom_limit_raised">On, with the limit raised to %1$d processes. Android can still stop a process that uses a lot of CPU in the background.</string>
+    <string name="feature_device_check_phantom_limit">On, with a limit of %1$d processes. Android stops shells and their programs when all apps together run more than %1$d of them, or when one uses a lot of CPU in the background. This is the usual cause of signal 9.</string>
+    <string name="feature_device_check_phantom_on">On. Android stops shells and their programs when all apps together run more than %1$d of them, unless the limit was raised with adb, or when one uses a lot of CPU in the background. This is the usual cause of signal 9.</string>
+    <string name="feature_device_check_phantom_unknown">Its state can\'t be read on this device. If shells end with signal 9, turn it off with one of the fixes below.</string>
+    <string name="feature_device_check_phantom_fix_developer_options">Fix: in Developer options, turn on Disable child process restrictions. If Developer options are not shown, tap Build number 7 times in Settings > About phone first.</string>
+    <string name="feature_device_check_phantom_fix_adb">Turning it off with adb is reset by some system updates, so check again after an update.</string>
+
+    <string name="feature_device_check_battery_title">Battery optimization</string>
+    <string name="feature_device_check_battery_unrestricted">Off. Android lets Termux RE run in the background.</string>
+    <string name="feature_device_check_battery_optimized">On. Android may stop Termux RE and its shells in the background or while the device is idle. Some device makers add their own battery restrictions too.</string>
+    <string name="feature_device_check_battery_unknown">Can\'t be read on this device.</string>
+
+    <string name="feature_device_check_wake_lock_title">Wake lock</string>
+    <string name="feature_device_check_wake_lock_held">Held. The CPU keeps running while the screen is off.</string>
+    <string name="feature_device_check_wake_lock_not_held">Not held. Programs may pause while the screen is off. Only needed for long jobs, since it uses more battery. It can also be released from the Termux RE notification.</string>
+
+    <string name="feature_device_check_notifications_title">Notifications</string>
+    <string name="feature_device_check_notifications_on">Allowed.</string>
+    <string name="feature_device_check_notifications_off">Not allowed. The Termux RE notification, which shows that sessions are running and has the wake lock and exit buttons, is hidden, and terminal notifications are not shown.</string>
+    <string name="feature_device_check_notifications_unknown">Can\'t be read on this device.</string>
+
+    <string name="feature_device_check_storage_title">Storage permission</string>
+    <string name="feature_device_check_storage_granted">Allowed. Run termux-setup-storage to set up ~/storage if you have not.</string>
+    <string name="feature_device_check_storage_not_granted">Not allowed. Only needed to reach shared storage, like Downloads, from ~/storage.</string>
+    <string name="feature_device_check_storage_unknown">Can\'t be read on this device.</string>
+
+    <string name="feature_device_check_free_space_title">Free space in $PREFIX</string>
+    <string name="feature_device_check_free_space_ok">%1$s free of %2$s.</string>
+    <string name="feature_device_check_free_space_low">Only %1$s free of %2$s. Installing or updating packages may fail.</string>
+    <string name="feature_device_check_free_space_unknown">Can\'t be read on this device.</string>
+
+    <string name="feature_device_check_action_developer_options">Open developer options</string>
+    <string name="feature_device_check_action_battery">Turn off battery optimization</string>
+    <string name="feature_device_check_action_wake_lock">Acquire wake lock</string>
+    <string name="feature_device_check_action_notifications">Open notification settings</string>
+    <string name="feature_device_check_action_storage">Allow storage access</string>
+    <string name="feature_device_check_action_storage_settings">Open storage settings</string>
+
 </resources>

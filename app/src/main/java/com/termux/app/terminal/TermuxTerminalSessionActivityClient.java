@@ -206,6 +206,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     @Override
     public void onSessionFinished(@NonNull TerminalSession finishedSession) {
+        // Point to Device check if Android killed the shell, like the phantom process killer.
+        com.termux.app.features.system.doctor.KillHint.appendIfKilled(mActivity, finishedSession);
+
         TermuxService service = mActivity.getTermuxService();
 
         if (service == null || service.wantsToStop()) {
