@@ -51,7 +51,7 @@
     <string name="feature_theme_settings_permissions_summary">Storage and app permissions</string>
     <string name="feature_theme_settings_advanced">Advanced / Debugging</string>
     <string name="feature_theme_settings_advanced_summary">Logging, crash reports and debugging</string>
-    <string name="feature_theme_settings_search_hint">Search settings</string>
+    <string name="feature_theme_settings_search_hint">Search settings and tools</string>
     <string name="feature_theme_settings_preview_title">Live preview</string>
     <string name="feature_theme_colors_base">Base colors</string>
     <string name="feature_theme_colors_ansi">ANSI colors</string>

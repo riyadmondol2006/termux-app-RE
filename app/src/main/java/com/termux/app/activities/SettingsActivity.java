@@ -51,18 +51,95 @@ public class SettingsActivity extends AppCompatActivity {
         AppCompatActivityUtils.setToolbar(this, com.termux.shared.R.id.toolbar);
         AppCompatActivityUtils.setShowBackButtonInActionBar(this, true);
 
+        setupSearch();
+    }
+
+    /**
+     * Set up the search of the root settings. The search box is only shown there, and keeps the
+     * query while a screen opened from the results is shown, so back returns to the results.
+     */
+    private void setupSearch() {
         android.widget.EditText search = findViewById(R.id.settings_search);
-        if (search != null) {
-            search.addTextChangedListener(new android.text.TextWatcher() {
-                @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
-                @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
-                    androidx.fragment.app.Fragment f = getSupportFragmentManager().findFragmentById(R.id.settings);
-                    if (f instanceof RootPreferencesFragment)
-                        ((RootPreferencesFragment) f).filterSettings(s.toString());
-                }
-                @Override public void afterTextChanged(android.text.Editable s) {}
-            });
+        if (search == null) return;
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
+                androidx.fragment.app.Fragment f = getSupportFragmentManager().findFragmentById(R.id.settings);
+                if (f instanceof RootPreferencesFragment)
+                    ((RootPreferencesFragment) f).filterSettings(s.toString());
+            }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        });
+
+        androidx.fragment.app.FragmentManager fragmentManager = getSupportFragmentManager();
+        Runnable updateSearchVisibility = () -> {
+            boolean root = fragmentManager.getBackStackEntryCount() == 0;
+            if (!root) hideSearchKeyboard();
+            search.setVisibility(root ? android.view.View.VISIBLE : android.view.View.GONE);
+        };
+        fragmentManager.addOnBackStackChangedListener(updateSearchVisibility::run);
+        updateSearchVisibility.run();
+
+        // Show the option a screen was opened for from the search results.
+        fragmentManager.registerFragmentLifecycleCallbacks(new androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
+            @Override
+            public void onFragmentViewCreated(@NonNull androidx.fragment.app.FragmentManager fm, @NonNull androidx.fragment.app.Fragment f,
+                                              @NonNull android.view.View v, @androidx.annotation.Nullable Bundle savedInstanceState) {
+                if (f instanceof PreferenceFragmentCompat)
+                    SettingsSearchHighlight.showFromArguments((PreferenceFragmentCompat) f);
+            }
+        }, false);
+    }
+
+    /** The text in the search box. */
+    @NonNull
+    String getSearchQuery() {
+        android.widget.EditText search = findViewById(R.id.settings_search);
+        return search == null || search.getText() == null ? "" : search.getText().toString();
+    }
+
+    /** Open {@code screen} from the search results, scrolled to the option with {@code key}. */
+    void openSearchResult(@NonNull SettingsSearchScreens.Screen screen, @NonNull String key) {
+        hideSearchKeyboard();
+        try {
+            if (screen.fragment == null) {
+                if (screen.activity != null)
+                    startActivity(new android.content.Intent(this, screen.activity)
+                        .putExtra(com.termux.app.features.sessions.SessionSettingsActivity.EXTRA_SCROLL_TO, key));
+                return;
+            }
+            androidx.fragment.app.FragmentManager fragmentManager = getSupportFragmentManager();
+            if (isFinishing() || fragmentManager.isStateSaved()) return;
+            androidx.fragment.app.Fragment fragment = fragmentManager.getFragmentFactory()
+                .instantiate(getClassLoader(), screen.fragment.getName());
+            Bundle arguments = new Bundle();
+            arguments.putString(SettingsSearchHighlight.ARG_SCROLL_TO, key);
+            fragment.setArguments(arguments);
+            fragmentManager.beginTransaction()
+                .replace(R.id.settings, fragment)
+                .addToBackStack(null)
+                .commit();
+        } catch (RuntimeException e) {
+            com.termux.shared.logger.Logger.logStackTraceWithMessage("SettingsActivity", "Failed to open the " + screen.id + " settings", e);
         }
+    }
+
+    /** Open the tool with {@code id} in the terminal, like the Tools list does. */
+    void openSearchTool(@NonNull String id) {
+        hideSearchKeyboard();
+        try {
+            startActivity(com.termux.app.TermuxActivity.newOpenFeatureIntent(this, id));
+        } catch (RuntimeException e) {
+            com.termux.shared.logger.Logger.logStackTraceWithMessage("SettingsActivity", "Failed to open the tool " + id, e);
+        }
+    }
+
+    private void hideSearchKeyboard() {
+        android.widget.EditText search = findViewById(R.id.settings_search);
+        if (search == null) return;
+        android.view.inputmethod.InputMethodManager inputMethodManager = getSystemService(android.view.inputmethod.InputMethodManager.class);
+        if (inputMethodManager != null) inputMethodManager.hideSoftInputFromWindow(search.getWindowToken(), 0);
+        search.clearFocus();
     }
 
     @Override
@@ -75,26 +152,55 @@ public class SettingsActivity extends AppCompatActivity {
 
         private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
+        /** The key of a search result: the screen id and the key of the option, see {@link #addSearchResults}. */
+        static final String SEARCH_RESULT_KEY_PREFIX = "settings_search_result:";
+        static final String SEARCH_TOOL_KEY_PREFIX = "settings_search_tool:";
+        static final String SEARCH_SCREEN_KEY_PREFIX = "settings_search_screen:";
+        static final String SEARCH_TOOLS_KEY = "settings_search_tools";
+        static final String SEARCH_NO_RESULTS_KEY = "settings_search_no_results";
+
         /**
          * Which preferences were visible before searching. Taken once the preferences that are
-         * only shown for installed plugins and some builds were set, see {@link #onConfigured()}.
+         * only shown for installed plugins and some builds were set, see {@link #onConfigured}.
          */
         private final java.util.Map<String, Boolean> mVisibilitySnapshot = new java.util.HashMap<>();
         private boolean mConfigured;
-        private String mQuery = "";
+        @NonNull private String mRawQuery = "";
+        @NonNull private SettingsSearchIndex.Query mQuery = SettingsSearchIndex.Query.parse("");
+        /** The options of all screens and the tools, read in the background, see {@link SettingsSearchScreens}. */
+        @androidx.annotation.Nullable private SettingsSearchIndex mSearchIndex;
+        /** The preferences added to the root list to show the search results, see {@link #addSearchResults}. */
+        private final java.util.List<Preference> mSearchResults = new java.util.ArrayList<>();
 
-        /** Root-level search: show only preferences (and categories) whose title/summary matches. */
+        /**
+         * Search the settings: show the matching rows of the root settings and, below them, the
+         * matching options of all screens, grouped by screen, and the matching tools.
+         */
         public void filterSettings(@NonNull String rawQuery) {
-            mQuery = rawQuery.trim().toLowerCase(java.util.Locale.US);
+            if (rawQuery.equals(mRawQuery)) return;
+            mRawQuery = rawQuery;
+            SettingsSearchIndex.Query query = SettingsSearchIndex.Query.parse(rawQuery);
+            if (query.equals(mQuery)) return;
+            mQuery = query;
             // Until the configuration finishes, the visibility is not known yet. It filters then.
             if (mConfigured) applyFilter();
         }
 
+        @Override
+        public void onResume() {
+            super.onResume();
+            // The query may have been typed or restored while another screen was shown, like
+            // after a rotation there, so this fragment was recreated without it.
+            if (getActivity() instanceof SettingsActivity)
+                filterSettings(((SettingsActivity) getActivity()).getSearchQuery());
+        }
+
         /** Called on the main thread when the visibility of all preferences was set. */
-        private void onConfigured() {
+        private void onConfigured(@androidx.annotation.Nullable SettingsSearchIndex searchIndex) {
             androidx.preference.PreferenceScreen screen = getPreferenceScreen();
             if (screen == null) return;
             mConfigured = true;
+            mSearchIndex = searchIndex;
             snapshotVisibility(screen);
             // Like a query restored after a rotation, typed before the configuration finished.
             applyFilter();
@@ -103,8 +209,13 @@ public class SettingsActivity extends AppCompatActivity {
         private void applyFilter() {
             androidx.preference.PreferenceScreen screen = getPreferenceScreen();
             if (screen == null) return;
-            if (mQuery.isEmpty()) restoreVisibility(screen);
-            else filterGroup(screen, mQuery, false);
+            removeSearchResults(screen);
+            if (mQuery.isEmpty()) {
+                restoreVisibility(screen);
+            } else {
+                boolean anyRowShown = filterGroup(screen, mQuery, false);
+                addSearchResults(screen, anyRowShown);
+            }
         }
 
         private void snapshotVisibility(androidx.preference.PreferenceGroup group) {
@@ -128,7 +239,7 @@ public class SettingsActivity extends AppCompatActivity {
          * Show the preferences of {@code group} that match {@code query}, or all of them with
          * {@code showAll}, like when the title of the category matches. Return whether any is shown.
          */
-        private boolean filterGroup(androidx.preference.PreferenceGroup group, String query, boolean showAll) {
+        private boolean filterGroup(androidx.preference.PreferenceGroup group, SettingsSearchIndex.Query query, boolean showAll) {
             boolean anyMatch = false;
             for (int i = 0; i < group.getPreferenceCount(); i++) {
                 Preference p = group.getPreference(i);
@@ -149,11 +260,95 @@ public class SettingsActivity extends AppCompatActivity {
             return anyMatch;
         }
 
-        private boolean matches(Preference p, String query) {
-            CharSequence title = p.getTitle();
-            CharSequence summary = p.getSummary();
-            return (title != null && title.toString().toLowerCase(java.util.Locale.US).contains(query))
-                || (summary != null && summary.toString().toLowerCase(java.util.Locale.US).contains(query));
+        private boolean matches(Preference p, SettingsSearchIndex.Query query) {
+            return query.matchesAny(p.getTitle(), p.getSummary());
+        }
+
+        /** Whether the screen with {@code screenId} can be opened from the root settings now. */
+        private boolean isScreenShown(@NonNull String screenId) {
+            SettingsSearchScreens.Screen screen = SettingsSearchScreens.getScreen(screenId);
+            if (screen == null) return false;
+            Boolean visible = mVisibilitySnapshot.get(screen.rootKey);
+            return visible != null && visible;
+        }
+
+        /**
+         * Add the options of the other screens and the tools that match the query below the
+         * matching rows of the root settings, or a row saying nothing matches.
+         */
+        private void addSearchResults(@NonNull androidx.preference.PreferenceScreen screen, boolean anyRowShown) {
+            Context context = getPreferenceManager().getContext();
+            SettingsSearchIndex.Results results = mSearchIndex == null ? null : mSearchIndex.search(mQuery, this::isScreenShown);
+
+            if (results != null) {
+                for (SettingsSearchIndex.ScreenResult screenResult : results.screens) {
+                    SettingsSearchScreens.Screen resultScreen = SettingsSearchScreens.getScreen(screenResult.screenId);
+                    if (resultScreen == null) continue;
+                    androidx.preference.PreferenceCategory category = addSearchResultCategory(screen, context,
+                        SEARCH_SCREEN_KEY_PREFIX + resultScreen.id, resultScreen.getTitle(context));
+                    for (SettingsSearchIndex.Entry entry : screenResult.entries) {
+                        Preference result = newSearchResult(context, SEARCH_RESULT_KEY_PREFIX + resultScreen.id + ":" + entry.key,
+                            entry.title, entry.summary, resultScreen.icon);
+                        result.setOnPreferenceClickListener(p -> {
+                            if (getActivity() instanceof SettingsActivity)
+                                ((SettingsActivity) getActivity()).openSearchResult(resultScreen, entry.key);
+                            return true;
+                        });
+                        category.addPreference(result);
+                    }
+                }
+
+                if (!results.tools.isEmpty()) {
+                    androidx.preference.PreferenceCategory category = addSearchResultCategory(screen, context,
+                        SEARCH_TOOLS_KEY, context.getString(R.string.action_open_tools));
+                    for (SettingsSearchIndex.Tool tool : results.tools) {
+                        Preference result = newSearchResult(context, SEARCH_TOOL_KEY_PREFIX + tool.id, tool.title, tool.summary, tool.icon);
+                        result.setOnPreferenceClickListener(p -> {
+                            if (getActivity() instanceof SettingsActivity)
+                                ((SettingsActivity) getActivity()).openSearchTool(tool.id);
+                            return true;
+                        });
+                        category.addPreference(result);
+                    }
+                }
+            }
+
+            if (!anyRowShown && (results == null || results.isEmpty())) {
+                Preference noResults = newSearchResult(context, SEARCH_NO_RESULTS_KEY,
+                    context.getString(R.string.settings_search_no_results, mRawQuery.trim()), null, 0);
+                noResults.setSelectable(false);
+                screen.addPreference(noResults);
+                mSearchResults.add(noResults);
+            }
+        }
+
+        @NonNull
+        private androidx.preference.PreferenceCategory addSearchResultCategory(@NonNull androidx.preference.PreferenceScreen screen,
+                                                                               @NonNull Context context, @NonNull String key, @NonNull String title) {
+            androidx.preference.PreferenceCategory category = new androidx.preference.PreferenceCategory(context);
+            category.setKey(key);
+            category.setTitle(title);
+            category.setPersistent(false);
+            screen.addPreference(category);
+            mSearchResults.add(category);
+            return category;
+        }
+
+        @NonNull
+        private static Preference newSearchResult(@NonNull Context context, @NonNull String key, @NonNull String title,
+                                                  @androidx.annotation.Nullable String summary, int icon) {
+            Preference result = new Preference(context);
+            result.setKey(key);
+            result.setPersistent(false);
+            result.setTitle(title);
+            if (summary != null && !summary.isEmpty()) result.setSummary(summary);
+            if (icon != 0) result.setIcon(icon);
+            return result;
+        }
+
+        private void removeSearchResults(@NonNull androidx.preference.PreferenceScreen screen) {
+            for (Preference result : mSearchResults) screen.removePreference(result);
+            mSearchResults.clear();
         }
 
         @Override
@@ -180,13 +375,23 @@ public class SettingsActivity extends AppCompatActivity {
                     boolean termuxTaskerInstalled = TermuxTaskerAppSharedPreferences.build(context, false) != null;
                     boolean termuxWidgetInstalled = TermuxWidgetAppSharedPreferences.build(context, false) != null;
                     Boolean showDonate = shouldShowDonatePreference(context);
+                    // The options of all screens, for the search.
+                    SettingsSearchIndex searchIndex;
+                    try {
+                        searchIndex = SettingsSearchScreens.buildIndex(context);
+                    } catch (RuntimeException | LinkageError e) {
+                        // Then only the rows of the root settings are searched.
+                        com.termux.shared.logger.Logger.logStackTraceWithMessage("SettingsActivity", "Failed to build the settings search index", e);
+                        searchIndex = null;
+                    }
+                    SettingsSearchIndex finalSearchIndex = searchIndex;
                     MAIN_HANDLER.post(() -> {
                         setPreferenceVisible("termux_api", termuxAPIInstalled);
                         setPreferenceVisible("termux_float", termuxFloatInstalled);
                         setPreferenceVisible("termux_tasker", termuxTaskerInstalled);
                         setPreferenceVisible("termux_widget", termuxWidgetInstalled);
                         configureDonatePreference(context, showDonate);
-                        onConfigured();
+                        onConfigured(finalSearchIndex);
                     });
                 }
             }.start();

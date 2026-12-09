@@ -123,9 +123,15 @@ public class SessionSettingsActivity extends AppCompatActivity {
                     return true;
                 });
             }
+        }
 
+        @Override
+        public void onViewCreated(@NonNull android.view.View view, @Nullable Bundle savedInstanceState) {
+            super.onViewCreated(view, savedInstanceState);
+            // Scroll to the option or category, and highlight an option found by Settings search.
             String scrollTo = getArguments() != null ? getArguments().getString(EXTRA_SCROLL_TO) : null;
-            if (scrollTo != null && savedInstanceState == null) scrollToPreference(scrollTo);
+            if (scrollTo != null && savedInstanceState == null)
+                com.termux.app.activities.SettingsSearchHighlight.show(this, scrollTo);
         }
 
         @Override

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Settings search, see SettingsSearchIndex. -->
+    <!-- The title above the options found on a screen opened from another one, like "Termux:API › Debugging". -->
+    <string name="settings_search_screen_path">%1$s › %2$s</string>
+    <string name="settings_search_no_results">No settings or tools match “%1$s”</string>
+
+</resources>
