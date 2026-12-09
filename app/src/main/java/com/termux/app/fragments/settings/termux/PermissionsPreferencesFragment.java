@@ -48,10 +48,16 @@ public class PermissionsPreferencesFragment extends PreferenceFragmentCompat {
         setOnPreferenceClickListener(KEY_DISPLAY_OVER_OTHER_APPS, this::onDisplayOverOtherAppsClicked);
         setOnPreferenceClickListener(KEY_BATTERY_OPTIMIZATIONS, this::onBatteryOptimizationsClicked);
 
-        // Starting activities from background is only restricted on Android 10+.
         Preference preference = findPreference(KEY_DISPLAY_OVER_OTHER_APPS);
         if (preference != null)
-            preference.setVisible(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q);
+            preference.setVisible(isPreferenceShown(KEY_DISPLAY_OVER_OTHER_APPS));
+    }
+
+    /** Whether the preference with {@code key} is shown on this Android version. Used by Settings search too. */
+    public static boolean isPreferenceShown(@NonNull String key) {
+        // Starting activities from background is only restricted on Android 10+.
+        if (KEY_DISPLAY_OVER_OTHER_APPS.equals(key)) return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+        return true;
     }
 
     @Override
