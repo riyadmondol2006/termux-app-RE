@@ -208,6 +208,7 @@
     <string name="feature_device_check_free_space_unknown">Can\'t be read on this device.</string>
 
     <string name="feature_device_check_action_developer_options">Open developer options</string>
+    <string name="feature_device_check_developer_options_off">Developer options are off. Tap Build number 7 times here to turn them on.</string>
     <string name="feature_device_check_action_battery">Turn off battery optimization</string>
     <string name="feature_device_check_action_wake_lock">Acquire wake lock</string>
     <string name="feature_device_check_action_notifications">Open notification settings</string>

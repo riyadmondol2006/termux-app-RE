@@ -465,9 +465,17 @@ public class DeviceCheckActivity extends AppCompatActivity {
     private void runAction(@NonNull DeviceCheck.Action action) {
         switch (action) {
             case OPEN_DEVELOPER_OPTIONS:
-                openFirst(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
-                    new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS),
-                    new Intent(Settings.ACTION_SETTINGS));
+                if (isDeveloperOptionsEnabled()) {
+                    openFirst(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+                        new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS),
+                        new Intent(Settings.ACTION_SETTINGS));
+                } else {
+                    // The developer options screen closes at once while they are off, so open the
+                    // screen where they are turned on instead.
+                    Logger.showToast(this, getString(R.string.feature_device_check_developer_options_off), true);
+                    openFirst(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS),
+                        new Intent(Settings.ACTION_SETTINGS));
+                }
                 break;
             case OPEN_BATTERY_SETTINGS:
                 openFirst(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, getPackageUri()),
@@ -490,6 +498,15 @@ public class DeviceCheckActivity extends AppCompatActivity {
                 openFirst(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS),
                     new Intent(Settings.ACTION_SETTINGS));
                 break;
+        }
+    }
+
+    /** If Developer options are turned on. Assumes they are if the setting can't be read. */
+    private boolean isDeveloperOptionsEnabled() {
+        try {
+            return Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0;
+        } catch (RuntimeException e) {
+            return true;
         }
     }
 
