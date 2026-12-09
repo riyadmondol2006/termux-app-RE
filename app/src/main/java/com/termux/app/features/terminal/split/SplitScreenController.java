@@ -156,6 +156,8 @@ public final class SplitScreenController implements SplitTerminalLayout.Listener
         secondaryView.onScreenUpdated();
         addRendererSyncListener();
         saveState();
+        // Both panes use the terminal font size, not the one of a profile.
+        if (mActivity.getTermuxTerminalSessionClient() != null) mActivity.getTermuxTerminalSessionClient().onSplitScreenChanged();
         if (focusNewPane && mListener != null) mListener.onFocusedPaneChanged();
     }
 
@@ -171,6 +173,8 @@ public final class SplitScreenController implements SplitTerminalLayout.Listener
         mLayout.unsplit();
         mLayout.setPrimaryPane(0);
         saveState();
+        // The font size of the profile of the remaining session, if any.
+        if (mActivity.getTermuxTerminalSessionClient() != null) mActivity.getTermuxTerminalSessionClient().onSplitScreenChanged();
     }
 
     /** Show {@code session} in the pane without focus. */

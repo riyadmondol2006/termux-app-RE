@@ -170,6 +170,24 @@
             android:noHistory="true"
             android:taskAffinity="${TERMUX_PACKAGE_NAME}.sessionnotification"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Sessions area: launcher shortcuts of profiles and the New session tile, see ProfileShortcuts. -->
+        <activity
+            android:name=".app.features.sessions.ProfileSessionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity="${TERMUX_PACKAGE_NAME}.profilesession"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name=".app.features.sessions.NewSessionTileService"
+            android:exported="true"
+            android:icon="@drawable/feature_sessions_ic_tile"
+            android:label="@string/feature_sessions_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <activity
             android:name=".shared.activities.ReportActivity"

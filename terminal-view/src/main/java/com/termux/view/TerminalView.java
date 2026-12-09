@@ -579,6 +579,11 @@ public final class TerminalView extends View {
         updateSize();
     }
 
+    /** Get the text size set with {@link #setTextSize(int)}, or 0 if none was set. */
+    public int getTextSize() {
+        return mRenderer != null ? mRenderer.mTextSize : 0;
+    }
+
     public void setTypeface(Typeface newTypeface) {
         mRenderer = new TerminalRenderer(mRenderer.mTextSize, newTypeface);
         updateSize();

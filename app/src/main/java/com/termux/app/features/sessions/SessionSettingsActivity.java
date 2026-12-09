@@ -1,8 +1,11 @@
 package com.termux.app.features.sessions;
 
+import android.app.StatusBarManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
+import android.graphics.drawable.Icon;
 import android.os.Bundle;
 import android.net.Uri;
 import android.os.Build;
@@ -12,6 +15,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.preference.EditTextPreference;
@@ -23,8 +27,8 @@ import com.termux.shared.activity.media.AppCompatActivityUtils;
 import com.termux.shared.theme.NightMode;
 
 /**
- * The settings of the session features: startup automation, session persistence and terminal
- * notifications. Stored in {@link SessionsPreferences}.
+ * The settings of the session features: startup automation, profiles and their shortcuts, session
+ * persistence and terminal notifications. Stored in {@link SessionsPreferences}.
  */
 public class SessionSettingsActivity extends AppCompatActivity {
 
@@ -95,6 +99,20 @@ public class SessionSettingsActivity extends AppCompatActivity {
                 });
             }
 
+            Preference newSessionTile = findPreference(SessionsPreferences.KEY_NEW_SESSION_TILE);
+            if (newSessionTile != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    newSessionTile.setOnPreferenceClickListener(preference -> {
+                        requestAddTile(requireActivity());
+                        return true;
+                    });
+                } else {
+                    // Apps can only ask to add a tile on Android 13 and later.
+                    newSessionTile.setSummary(R.string.feature_sessions_tile_summary_manual);
+                    newSessionTile.setSelectable(false);
+                }
+            }
+
             Preference clearSavedHistory = findPreference(SessionsPreferences.KEY_CLEAR_SAVED_SESSIONS);
             if (clearSavedHistory != null) {
                 clearSavedHistory.setOnPreferenceClickListener(preference -> {
@@ -136,6 +154,28 @@ public class SessionSettingsActivity extends AppCompatActivity {
             if (notificationSettings != null) {
                 notificationSettings.setSummary(SessionNotifications.canShowNotifications(requireContext()) ?
                     R.string.feature_sessions_notification_settings_allowed : R.string.feature_sessions_notification_settings_blocked);
+            }
+        }
+
+        /** Ask the system to add the New session tile to Quick Settings. */
+        @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
+        private static void requestAddTile(@NonNull Context context) {
+            Context appContext = context.getApplicationContext();
+            try {
+                StatusBarManager manager = context.getSystemService(StatusBarManager.class);
+                if (manager == null) throw new IllegalStateException("No StatusBarManager");
+                manager.requestAddTileService(new ComponentName(context, NewSessionTileService.class),
+                    context.getString(R.string.feature_sessions_tile_label),
+                    Icon.createWithResource(context, R.drawable.feature_sessions_ic_tile),
+                    context.getMainExecutor(), result -> {
+                        if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)
+                            Toast.makeText(appContext, R.string.feature_sessions_msg_tile_already_added, Toast.LENGTH_SHORT).show();
+                        else if (result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED &&
+                            result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED)
+                            Toast.makeText(appContext, R.string.feature_sessions_msg_tile_add_failed, Toast.LENGTH_LONG).show();
+                    });
+            } catch (RuntimeException e) {
+                Toast.makeText(appContext, R.string.feature_sessions_msg_tile_add_failed, Toast.LENGTH_LONG).show();
             }
         }
 

@@ -7,6 +7,8 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
 
+import androidx.annotation.Nullable;
+
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
@@ -86,6 +88,9 @@ public final class TerminalSession extends TerminalOutput {
     private final String[] mEnv;
     private final Integer mTranscriptRows;
 
+    /** The colors of the session, or {@code null} for {@link TerminalColors#COLOR_SCHEME}, see {@link #setColorScheme}. */
+    private TerminalColorScheme mColorScheme;
+
 
     private static final String LOG_TAG = "TerminalSession";
 
@@ -107,6 +112,25 @@ public final class TerminalSession extends TerminalOutput {
 
         if (mEmulator != null)
             mEmulator.updateTerminalSessionClient(client);
+    }
+
+    /**
+     * Set the color scheme of the session, or {@code null} to use {@link TerminalColors#COLOR_SCHEME}
+     * like other sessions. Resets the colors of the emulator, now or once it is created, see
+     * {@link TerminalColors#setColorScheme}. Must be called on the main thread.
+     */
+    public void setColorScheme(@Nullable TerminalColorScheme scheme) {
+        mColorScheme = scheme;
+        if (mEmulator != null) {
+            mEmulator.mColors.setColorScheme(scheme);
+            onColorsChanged();
+        }
+    }
+
+    /** Get the color scheme set with {@link #setColorScheme}. */
+    @Nullable
+    public TerminalColorScheme getColorScheme() {
+        return mColorScheme;
     }
 
     /** Inform the attached pty of the new size and reflow or initialize the emulator. */
@@ -132,6 +156,11 @@ public final class TerminalSession extends TerminalOutput {
      */
     public void initializeEmulator(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
         mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
+        if (mColorScheme != null) {
+            // The session has its own colors, see setColorScheme().
+            mEmulator.mColors.setColorScheme(mColorScheme);
+            onColorsChanged();
+        }
 
         int[] processId = new int[1];
         mTerminalFileDescriptor = JNI.createSubprocess(mShellPath, mCwd, mArgs, mEnv, processId, rows, columns, cellWidthPixels, cellHeightPixels);

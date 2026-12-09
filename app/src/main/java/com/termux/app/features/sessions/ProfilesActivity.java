@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -29,8 +30,8 @@ import java.util.List;
 /** The terminal profiles manager: create, edit, duplicate, delete and start sessions from profiles. */
 public class ProfilesActivity extends AppCompatActivity {
 
-    /** The id of the profile to start a session with when TermuxActivity is shown again. */
-    @Nullable private static String sPendingSessionProfileId;
+    /** The session to start when TermuxActivity is shown again, see {@link #requestSession}. */
+    @Nullable private static ProfileShortcuts.PendingSession sPendingSession;
 
     private ArrayAdapter<TerminalProfile> mAdapter;
     private final List<TerminalProfile> mProfiles = new ArrayList<>();
@@ -39,27 +40,42 @@ public class ProfilesActivity extends AppCompatActivity {
         context.startActivity(new Intent(context, ProfilesActivity.class));
     }
 
-    /** Get and clear the id of the profile the user asked to start a session with. */
+    /**
+     * Ask to start a session with the profile with {@code profileId} when TermuxActivity is shown,
+     * like from the profiles manager, a launcher shortcut or the New session tile. Without a
+     * profile, or if it was deleted, the session is started like with the New session button.
+     */
+    public static synchronized void requestSession(@Nullable String profileId) {
+        sPendingSession = new ProfileShortcuts.PendingSession(profileId, SystemClock.elapsedRealtime());
+    }
+
+    /** Get and clear the session the user asked to start, unless the request is too old. */
     @Nullable
-    private static synchronized String takePendingSessionProfileId() {
-        String id = sPendingSessionProfileId;
-        sPendingSessionProfileId = null;
-        return id;
+    private static synchronized ProfileShortcuts.PendingSession takePendingSession() {
+        ProfileShortcuts.PendingSession pending = sPendingSession;
+        sPendingSession = null;
+        return pending == null || pending.isExpired(SystemClock.elapsedRealtime()) ? null : pending;
     }
 
     /**
-     * Start the session the user asked to start from the profiles manager, if any, once
+     * Start the session the user asked to start with {@link #requestSession}, if any, once
      * {@code activity} is connected to the service. Called when the activity starts and when the
      * service connects, since an activity that Android recreated while the profiles manager was
-     * shown only connects to the service after it started.
+     * shown only connects to the service after it started. Also publishes the profile shortcuts
+     * once per process, see {@link ProfileShortcuts#publishOnce}.
      *
-     * @return If a session was started.
+     * @return If a session was started, or the session limit message shown.
      */
     public static boolean startPendingSession(@NonNull TermuxActivity activity) {
+        ProfileShortcuts.publishOnce(activity);
         if (activity.getTermuxService() == null) return false;
-        TerminalProfile profile = ProfileStore.getProfile(activity, takePendingSessionProfileId());
-        if (profile == null) return false;
-        activity.getTermuxTerminalSessionClient().addNewSession(false, null, profile);
+        ProfileShortcuts.PendingSession pending = takePendingSession();
+        if (pending == null) return false;
+        TerminalProfile profile = ProfileStore.getProfile(activity, pending.profileId);
+        if (profile != null)
+            activity.getTermuxTerminalSessionClient().addNewSession(false, null, profile);
+        else
+            activity.getTermuxTerminalSessionClient().addNewSession(false, null);
         return true;
     }
 
@@ -118,9 +134,7 @@ public class ProfilesActivity extends AppCompatActivity {
             .setItems(items, (dialog, which) -> {
                 switch (which) {
                     case 0:
-                        synchronized (ProfilesActivity.class) {
-                            sPendingSessionProfileId = profile.id;
-                        }
+                        requestSession(profile.id);
                         TermuxActivity.startTermuxActivity(this);
                         finish();
                         break;

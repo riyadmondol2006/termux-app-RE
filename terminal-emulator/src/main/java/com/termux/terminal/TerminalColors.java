@@ -2,6 +2,8 @@ package com.termux.terminal;
 
 import android.graphics.Color;
 
+import androidx.annotation.Nullable;
+
 /** Current terminal colors (if different from default). */
 public final class TerminalColors {
 
@@ -14,19 +16,38 @@ public final class TerminalColors {
      */
     public final int[] mCurrentColors = new int[TextStyle.NUM_INDEXED_COLORS];
 
+    /** The color scheme with the default colors: {@link #COLOR_SCHEME}, or the one set for the session. */
+    private TerminalColorScheme mScheme = COLOR_SCHEME;
+
     /** Create a new instance with default colors from the theme. */
     public TerminalColors() {
         reset();
     }
 
+    /**
+     * Use the default colors of {@code scheme}, or of {@link #COLOR_SCHEME} if {@code null}, like for
+     * a session with its own colors, and reset all colors to them. Later resets, like with OSC 104,
+     * also use them.
+     */
+    public void setColorScheme(@Nullable TerminalColorScheme scheme) {
+        mScheme = scheme != null ? scheme : COLOR_SCHEME;
+        reset();
+    }
+
+    /** Get the color scheme set with {@link #setColorScheme}, or {@code null} if {@link #COLOR_SCHEME} is used. */
+    @Nullable
+    public TerminalColorScheme getColorScheme() {
+        return mScheme == COLOR_SCHEME ? null : mScheme;
+    }
+
     /** Reset a particular indexed color with the default color from the color theme. */
     public void reset(int index) {
-        mCurrentColors[index] = COLOR_SCHEME.mDefaultColors[index];
+        mCurrentColors[index] = mScheme.mDefaultColors[index];
     }
 
     /** Reset all indexed colors with the default color from the color theme. */
     public void reset() {
-        System.arraycopy(COLOR_SCHEME.mDefaultColors, 0, mCurrentColors, 0, TextStyle.NUM_INDEXED_COLORS);
+        System.arraycopy(mScheme.mDefaultColors, 0, mCurrentColors, 0, TextStyle.NUM_INDEXED_COLORS);
     }
 
     /**

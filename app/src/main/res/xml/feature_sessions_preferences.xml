@@ -17,6 +17,17 @@
             app:title="@string/feature_sessions_profiles_title" />
 
         <Preference
+            app:key="profile_shortcuts_info"
+            app:selectable="false"
+            app:summary="@string/feature_sessions_shortcuts_summary"
+            app:title="@string/feature_sessions_shortcuts_title" />
+
+        <Preference
+            app:key="new_session_tile"
+            app:summary="@string/feature_sessions_tile_summary_add"
+            app:title="@string/feature_sessions_tile_title" />
+
+        <Preference
             app:key="startup_info"
             app:selectable="false"
             app:summary="@string/feature_sessions_startup_info" />

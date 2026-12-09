@@ -89,7 +89,11 @@ public final class SessionStartup {
         executionCommand.shellName = sessionName;
 
         TermuxSession session = service.createTermuxSession(executionCommand, plan == null ? null : plan.environment);
-        if (session != null && profile != null) SessionRegistry.get(session.getTerminalSession()).profileId = profile.id;
+        if (session != null && profile != null) {
+            SessionRegistry.get(session.getTerminalSession()).profileId = profile.id;
+            // Before the emulator of the session is created, so it starts with the colors of the profile.
+            ProfileAppearance.applyColors(context, session.getTerminalSession());
+        }
         return session;
     }
 

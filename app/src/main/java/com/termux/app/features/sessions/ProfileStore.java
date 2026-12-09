@@ -58,6 +58,7 @@ public final class ProfileStore {
         if (!replaced) sProfiles.add(profile);
         save(context);
         SessionStartup.writeProfileStartupFile(profile);
+        ProfileShortcuts.refresh(context);
     }
 
     public static synchronized void deleteProfile(@NonNull Context context, @NonNull String id) {
@@ -71,6 +72,7 @@ public final class ProfileStore {
         if (id.equals(getDefaultProfileId(context))) setDefaultProfileId(context, null);
         save(context);
         SessionStartup.deleteProfileStartupFile(id);
+        ProfileShortcuts.refresh(context);
     }
 
     /** Get the id of the profile that the New session button uses, or {@code null} for none. */
@@ -82,6 +84,8 @@ public final class ProfileStore {
 
     public static void setDefaultProfileId(@NonNull Context context, @Nullable String id) {
         SessionsPreferences.get(context).edit().putString(SessionsPreferences.KEY_DEFAULT_PROFILE, id).apply();
+        // The shortcut of the default profile is the first one.
+        ProfileShortcuts.refresh(context);
     }
 
     @NonNull

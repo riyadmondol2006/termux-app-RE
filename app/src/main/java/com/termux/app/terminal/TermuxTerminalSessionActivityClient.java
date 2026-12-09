@@ -11,7 +11,6 @@ import android.media.AudioAttributes;
 import android.media.SoundPool;
 import android.os.SystemClock;
 import android.text.TextUtils;
-import android.util.TypedValue;
 import android.widget.ListView;
 
 import androidx.annotation.NonNull;
@@ -20,6 +19,7 @@ import androidx.annotation.Nullable;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import com.termux.R;
+import com.termux.app.features.sessions.ProfileAppearance;
 import com.termux.app.features.sessions.ProfileStore;
 import com.termux.app.features.sessions.ProfilesActivity;
 import com.termux.app.features.sessions.SessionInfo;
@@ -30,6 +30,7 @@ import com.termux.app.features.sessions.SessionRegistry;
 import com.termux.app.features.sessions.SessionStartup;
 import com.termux.app.features.sessions.TerminalProfile;
 import com.termux.app.features.sessions.SessionWorkspaces;
+import com.termux.app.features.terminal.TerminalFeaturesController;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
@@ -72,9 +73,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     /** The time a toast was last shown for a title change of a session. */
     private final Map<TerminalSession, Long> mTitleChangeToastTimes = new WeakHashMap<>();
-
-    /** The font size of the profile of the current session, or 0 if the font size of the terminal is used. */
-    private int mProfileFontSize;
 
     private static final String LOG_TAG = "TermuxTerminalSessionActivityClient";
 
@@ -156,8 +154,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // The terminal font size may have changed, like in Theme Studio. Use it, unless the
         // profile of the current session sets its own font size.
         TerminalSession session = mActivity.getCurrentSession();
-        if (session != null) updateFontSizeForSession(session);
-        if (mProfileFontSize == 0)
+        if (session != null)
+            updateFontSizeForSession(session);
+        else
             mActivity.getTerminalView().setTextSize(mActivity.getPreferences().getFontSize());
     }
 
@@ -388,9 +387,14 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             mActivity.getTerminalFeaturesController().onSetCurrentSession(session))
             return;
 
+        // The colors of profiles may have changed while their sessions were not shown.
+        boolean profileColorsChanged = applyProfileColors();
+
         if (mActivity.getTerminalView().attachSession(session)) {
             // notify about switched session if not already displaying the session
             notifyOfSessionChange();
+        } else if (profileColorsChanged) {
+            mActivity.getTerminalView().invalidate();
         }
 
         SessionRegistry.setLastActiveSession(SessionWorkspaces.getWorkspaceId(mActivity, session), session.mHandle);
@@ -406,20 +410,34 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     /**
      * Use the font size of the profile of {@code session} if it has one, or the font size of the
-     * terminal if the font size of a profile is used.
+     * terminal, which both panes of the split screen use. Only set if it differs, since a new font
+     * size resizes the terminal.
      */
     private void updateFontSizeForSession(@NonNull TerminalSession session) {
-        TerminalProfile profile = ProfileStore.getProfile(mActivity, SessionRegistry.get(session).profileId);
-        if (profile != null && profile.fontSize > 0) {
-            int fontSize = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, profile.fontSize,
-                mActivity.getResources().getDisplayMetrics()));
-            // Always set, since the terminal font size may have been set after it was set last.
-            mProfileFontSize = fontSize;
+        int fontSize = ProfileAppearance.getFontSize(mActivity, session, mActivity.getPreferences().getFontSize(), isSplitScreen());
+        if (mActivity.getTerminalView().getTextSize() != fontSize)
             mActivity.getTerminalView().setTextSize(fontSize);
-        } else if (mProfileFontSize > 0) {
-            mProfileFontSize = 0;
-            mActivity.getTerminalView().setTextSize(mActivity.getPreferences().getFontSize());
-        }
+    }
+
+    /** Called when the split screen opened or closed, since profile font sizes are not used while split. */
+    public void onSplitScreenChanged() {
+        TerminalSession session = mActivity.getCurrentSession();
+        if (session != null) updateFontSizeForSession(session);
+    }
+
+    private boolean isSplitScreen() {
+        TerminalFeaturesController features = mActivity.getTerminalFeaturesController();
+        return features != null && features.getSplitScreenController() != null && features.getSplitScreenController().isSplit();
+    }
+
+    /**
+     * Use the colors of the profiles of all sessions, see {@link ProfileAppearance}.
+     *
+     * @return If the colors of a session changed.
+     */
+    private boolean applyProfileColors() {
+        TermuxService service = mActivity.getTermuxService();
+        return service != null && ProfileAppearance.applyColors(mActivity, service.getTermuxSessions());
     }
 
     void notifyOfSessionChange() {

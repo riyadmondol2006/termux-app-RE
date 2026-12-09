@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.TermuxActivity;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.terminal.TerminalColorScheme;
 
 
 import java.io.ByteArrayOutputStream;
@@ -20,12 +21,15 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 /**
  * Stable theme-id API for other areas (e.g. terminal profiles): {@link #applyThemeById(Context, String)}
- * applies a bundled or user theme to the current session without restarting the activity.
+ * applies a bundled or user theme to the current session without restarting the activity, and
+ * {@link #getColorScheme(Context, String)} gets the colors of a theme without applying it.
  * Applying writes ~/.termux/colors.properties and ~/.termux/font.ttf (backing up existing files to
  * colors.properties.bak / font.ttf.bak), updates the cursor/font properties, then broadcasts a style reload.
  */
@@ -80,10 +84,80 @@ public final class TermuxThemeManager {
         File dir = userThemesDir(context);
         if (!dir.exists() && !dir.mkdirs()) throw new IOException("Cannot create " + dir);
         writeText(new File(dir, theme.id + ".json"), themeJson(theme));
+        clearFoundThemes();
     }
 
     public static void deleteUserTheme(@NonNull Context context, @NonNull String id) {
         new File(userThemesDir(context), id + ".json").delete();
+        clearFoundThemes();
+    }
+
+    /** The themes found by {@link #findTheme}, by id, with {@code null} for ids of no theme. */
+    private static final Map<String, TermuxTheme> sFoundThemes = new HashMap<>();
+    /** The color schemes of the themes of {@link #sFoundThemes}, by id. */
+    private static final Map<String, TerminalColorScheme> sColorSchemes = new HashMap<>();
+
+    /**
+     * Find a bundled or saved theme by its id without reading the other saved themes, like for the
+     * sessions of terminal profiles. Found themes are kept until a saved theme changes.
+     *
+     * @return The theme, or {@code null} for an empty or unknown id.
+     */
+    @Nullable public static synchronized TermuxTheme findTheme(@NonNull Context context, @Nullable String id) {
+        if (id == null || id.isEmpty()) return null;
+        if (sFoundThemes.containsKey(id)) return sFoundThemes.get(id);
+        TermuxTheme theme = loadTheme(context, id);
+        sFoundThemes.put(id, theme);
+        return theme;
+    }
+
+    /**
+     * Get the colors of the theme with {@code id} without applying it to the terminal, like for the
+     * sessions of a terminal profile, see {@link com.termux.terminal.TerminalSession#setColorScheme}.
+     * The same scheme is returned for an id until a saved theme changes.
+     *
+     * @return The color scheme, or {@code null} for an empty or unknown id, so the terminal colors are used.
+     */
+    @Nullable public static synchronized TerminalColorScheme getColorScheme(@NonNull Context context, @Nullable String id) {
+        TermuxTheme theme = findTheme(context, id);
+        if (theme == null) return null;
+        TerminalColorScheme scheme = sColorSchemes.get(theme.id);
+        if (scheme == null) {
+            scheme = toColorScheme(theme);
+            sColorSchemes.put(theme.id, scheme);
+        }
+        return scheme;
+    }
+
+    /** The color scheme with the colors of {@code theme}, and the default 256 color table. */
+    @NonNull static TerminalColorScheme toColorScheme(@NonNull TermuxTheme theme) {
+        TerminalColorScheme scheme = new TerminalColorScheme();
+        scheme.updateWith(theme.toProperties());
+        return scheme;
+    }
+
+    /** If {@code id} can be the id of a saved theme, which is stored as {@code <id>.json}. */
+    static boolean isSavedThemeId(@NonNull String id) {
+        return id.matches("[A-Za-z0-9_-][A-Za-z0-9_.-]*");
+    }
+
+    @Nullable private static TermuxTheme loadTheme(@NonNull Context context, @NonNull String id) {
+        for (TermuxTheme t : BundledThemes.all()) if (t.id.equals(id)) return t;
+        // Ids from profiles were typed by hand before, so only read files in the themes directory.
+        if (!isSavedThemeId(id)) return null;
+        File file = new File(userThemesDir(context), id + ".json");
+        if (!file.isFile()) return null;
+        try {
+            TermuxTheme theme = TermuxTheme.fromJson(readText(file));
+            return theme.id.equals(id) ? theme : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static synchronized void clearFoundThemes() {
+        sFoundThemes.clear();
+        sColorSchemes.clear();
     }
 
     public static boolean isBundled(@NonNull String id) {
