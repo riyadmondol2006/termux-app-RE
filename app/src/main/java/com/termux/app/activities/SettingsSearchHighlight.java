@@ -5,7 +5,6 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.graphics.drawable.ColorDrawable;
 import android.view.View;
-import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
@@ -88,8 +87,6 @@ public final class SettingsSearchHighlight {
             });
             fade.start();
         }, HIGHLIGHT_HOLD_MS);
-        // Move a screen reader to the option too. Does nothing if none is running.
-        row.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
     }
 
 }
