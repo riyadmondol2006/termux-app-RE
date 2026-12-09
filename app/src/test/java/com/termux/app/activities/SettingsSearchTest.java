@@ -267,7 +267,7 @@ public class SettingsSearchTest {
         for (SettingsSearchIndex.Entry entry : SettingsSearchScreens.readEntries(activity, SettingsSearchScreens.getScreen("sessions")))
             sessions.add(entry.key);
         // Not the categories, nor the info text without a title.
-        assertEquals(List.of("startup_commands", "manage_profiles", "restore_sessions", "save_transcripts", "transcript_lines",
+        assertEquals(List.of("startup_commands", "manage_profiles", "profile_shortcuts_info", "new_session_tile", "restore_sessions", "save_transcripts", "transcript_lines",
             "clear_saved_sessions", "terminal_notifications", "notify_long_commands", "notify_long_commands_seconds",
             "notification_settings"), sessions);
 
