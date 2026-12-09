@@ -38,11 +38,10 @@ if [[ ( -n "${TERMUX_RE_NOTIFY_AFTER-}" || -n "${TERMUX_RE_PROMPT_MARKS-}" ) && 
     }
 
     # Mark the start of the prompt with OSC 133 A, without changing PS1. Run last, after the precmd
-    # functions that may print something, and after zsh moved a partial line of output away.
+    # functions that may print something, and after zsh moved a partial line of output away. zsh
+    # gives each precmd function the exit status of the command, so this one doesn't keep it.
     __termux_re_prompt_start() {
-        local exit_status=$?
         printf '\033]133;A\007'
-        return $exit_status
     }
 
     preexec_functions+=(__termux_re_preexec)
