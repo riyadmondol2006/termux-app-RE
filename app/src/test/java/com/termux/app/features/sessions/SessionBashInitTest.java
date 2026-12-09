@@ -80,6 +80,8 @@ public class SessionBashInitTest {
         assertContains(output, "prompt_command=__termux_re_precmd;history -a\n");
         assertContains(output, "\033]777;notify;Command finished;true · 0s\007");
         assertContains(output, "\033]777;notify;Command failed (exit 1);false · 0s\007");
+        // Prompt marks are off.
+        Assert.assertFalse(output.contains("\033]133;"));
     }
 
     @Test
@@ -91,8 +93,45 @@ public class SessionBashInitTest {
         assertContains(output, "count=2 first=__termux_re_precmd;history -a second=echo second > /dev/null\n");
     }
 
-    /** Run {@code commands} in a session and get what it wrote to stdout. */
+    @Test
+    public void testPromptMarks() throws Exception {
+        write(new File(mHome, ".bashrc"), "PROMPT_COMMAND='history -a'\nPS1='custom> '\nPS0='[ps0]'\n");
+
+        String output = runSession("echo \"ps1=$PS1 ps0=${PS0:0:5} prompt_command=${PROMPT_COMMAND//$'\\n'/;}" +
+                " exported=$(env | grep -c -E '^TERMUX_RE_')\"\n" +
+            "true\n" +
+            "\n" +
+            "false\n", false, true);
+        String prompts = read(new File(mTemporaryFolder.getRoot(), "stderr"));
+
+        // The prompt, PS0 and PROMPT_COMMAND of the user are kept, and nothing is exported.
+        assertContains(output, "ps1=custom>  ps0=[ps0] prompt_command=__termux_re_precmd;history -a exported=0\n");
+        // The first prompt is marked, then each command ends before the next prompt.
+        Assert.assertTrue(output, output.startsWith("\033]133;A\007"));
+        assertContains(output, "\033]133;D;0\007\033]133;A\007");
+        assertContains(output, "\033]133;D;1\007\033]133;A\007");
+        // Five prompts and three commands, the empty line is not a command.
+        Assert.assertEquals(5, count(output, "\033]133;A\007"));
+        Assert.assertEquals(3, count(output, "\033]133;D;"));
+        // PS0 marks the output start of every command, also of exit, after the PS0 of the user.
+        Assert.assertEquals(4, count(prompts, "[ps0]\033]133;C\007"));
+        // Notifications are off.
+        Assert.assertFalse(output.contains("\033]777;"));
+    }
+
+    private static int count(String text, String part) {
+        int count = 0;
+        for (int i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + part.length())) count++;
+        return count;
+    }
+
+    /** Run {@code commands} in a session with notifications for all commands and get what it wrote to stdout. */
     private String runSession(String commands) throws Exception {
+        return runSession(commands, true, false);
+    }
+
+    /** Run {@code commands} in a session and get what it wrote to stdout. */
+    private String runSession(String commands, boolean notify, boolean promptMarks) throws Exception {
         File stdout = new File(mTemporaryFolder.getRoot(), "stdout");
         ProcessBuilder builder = new ProcessBuilder("bash", "-l", "-i").directory(mHome)
             .redirectOutput(stdout).redirectError(new File(mTemporaryFolder.getRoot(), "stderr"));
@@ -104,9 +143,9 @@ public class SessionBashInitTest {
         environment.put("TERM", "dumb");
         environment.put("LOG", mLog.getPath());
         environment.putAll(SessionLaunchPlan.create(new SessionLaunchPlan.Paths("/unused", mInit.getParent()),
-            "/bin/bash", true, Collections.singletonList(mStartup.getPath()), 1, null).environment);
+            "/bin/bash", true, Collections.singletonList(mStartup.getPath()), notify ? 1 : 0, promptMarks, null).environment);
         // Notify about all commands.
-        environment.put(SessionLaunchPlan.ENV_NOTIFY_AFTER, "0");
+        if (notify) environment.put(SessionLaunchPlan.ENV_NOTIFY_AFTER, "0");
 
         Process process = builder.start();
         try (OutputStream in = process.getOutputStream()) {

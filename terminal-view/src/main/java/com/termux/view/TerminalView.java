@@ -1722,6 +1722,21 @@ public final class TerminalView extends View {
         invalidate();
     }
 
+    /**
+     * Select the text from the external row and column ({@code startRow}, {@code startColumn}) to
+     * ({@code endRow}, {@code endColumn}), inclusive, starting text selection if needed, like to
+     * select the output of a command.
+     */
+    public void selectText(int startColumn, int startRow, int endColumn, int endRow) {
+        if (mEmulator == null || !requestFocus()) return;
+
+        boolean wasSelecting = isSelectingText();
+        getTextSelectionCursorController().selectRange(startColumn, startRow, endColumn, endRow);
+        if (!wasSelecting) mClient.copyModeChanged(isSelectingText());
+
+        invalidate();
+    }
+
     public void stopTextSelectionMode() {
         if (hideTextSelectionCursors()) {
             mClient.copyModeChanged(isSelectingText());

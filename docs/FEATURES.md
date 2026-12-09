@@ -41,6 +41,8 @@ Hardware shortcuts need a hardware keyboard. Setting `disable-hardware-keyboard-
   - [System monitor](#system-monitor)
   - [Floating terminal](#floating-terminal)
   - [Update manager](#update-manager)
+- [Shell integration](#shell-integration)
+  - [Prompt marks](#prompt-marks)
 
 ## Appearance
 
@@ -549,3 +551,23 @@ Update manager checks the project's GitHub releases, downloads a suitable APK an
 **Related settings:** **Check for updates** controls automatic checks. **Check for updates now** starts a manual check. Release builds automatically check at most every six hours when the terminal opens.
 
 **Limits:** Downloads continue if the screen closes, but only while the current app process remains alive. Advertised size and SHA-256 are validated when supplied; if no checksum is published, the screen says the APK was not checksum-verified. Android still requires installation confirmation and a matching app signature. This is not a silent update or a Play Store update.
+
+## Shell integration
+
+### Prompt marks
+
+Prompt marks let you jump between the prompts of your shell and copy or select what the last command printed, without scrolling and dragging selection handles. Shells mark where each prompt starts, where the output of a command starts and where the command ends, with OSC 133 escape sequences, like in kitty, WezTerm, iTerm2 and Windows Terminal.
+
+**Open:** **Tools → Previous prompt**, **Next prompt**, **Copy last command output** or **Select last command output**. Long-press the terminal and choose **Prompts and output** for the same actions. You can also add them to the command palette's results, quick actions and the toolbar's custom-button page with **Tools → Terminal toolbar → Add action**.
+
+**Main actions:**
+
+- **Previous prompt** scrolls back so the prompt above the top of the terminal is at the top. **Next prompt** scrolls forward to the next one.
+- **Copy last command output** copies the text the last command printed, without its prompt and command line and without trailing blank lines.
+- **Select last command output** selects that text, so you can adjust the selection and copy, share or search it.
+
+**Shortcuts:** `Ctrl+Shift+Up` and `Ctrl+Shift+Down` move to the previous and next prompt. Full-screen programs such as editors still receive these keys.
+
+**Related settings:** **Settings → Sessions → Mark prompts** is on by default. While it is on, new bash, zsh and fish sessions started by the app use the app's shell init scripts, which add the marks from the shell's prompt hooks without changing `PS1`, `PROMPT_COMMAND`, `precmd` and `preexec` functions or fish functions of your own. fish 4.0 and later mark prompts themselves. Turn the setting off to start sessions like before; it applies to new sessions.
+
+**Limits:** Sessions without the marks, such as failsafe sessions, sessions started by plugins or other apps, sessions opened from split screen or the floating terminal, and sh or other shells, show "No prompts found". Full-screen programs on the alternate screen, such as vim and less, have no prompts. Clearing the screen removes the marks of the cleared lines. Rotating or resizing the terminal keeps the marks. If a command's output does not end with a newline, the copied text of a zsh session can include zsh's `%` end-of-line mark. A copied output is limited to 100 KB, like other copies to the clipboard.

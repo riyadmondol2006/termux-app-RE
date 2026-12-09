@@ -71,6 +71,24 @@ public final class TerminalBuffer {
     public static final int TERMINAL_BITMAP__NUM_END = Integer.MAX_VALUE;
 
 
+    /*
+     * The shell integration marks set by OSC 133 (FinalTerm semantic prompts) at the cursor, see
+     * TerminalEmulator.doOscPromptMark(). Rows keep their marks while they scroll into the history,
+     * and lose them when they are cleared for reuse or erased by "erase in display".
+     */
+    /** OSC 133 ; A - the prompt starts. */
+    public static final int PROMPT_MARK_PROMPT_START = 1;
+    /** OSC 133 ; B - the prompt ends and the command the user types starts. */
+    public static final int PROMPT_MARK_COMMAND_START = 1 << 1;
+    /** OSC 133 ; C - the command was entered and its output starts. */
+    public static final int PROMPT_MARK_OUTPUT_START = 1 << 2;
+    /** OSC 133 ; D - the command finished and its output ends. */
+    public static final int PROMPT_MARK_COMMAND_END = 1 << 3;
+    /** All the marks. */
+    public static final int PROMPT_MARK_ALL = PROMPT_MARK_PROMPT_START | PROMPT_MARK_COMMAND_START |
+        PROMPT_MARK_OUTPUT_START | PROMPT_MARK_COMMAND_END;
+
+
 
 
     public TerminalBuffer(int columns, int totalRows, int screenRows) {
@@ -289,6 +307,54 @@ public final class TerminalBuffer {
     }
 
     /**
+     * Set the shell integration {@code mark}, one of the {@code PROMPT_MARK_*} bits, at the external
+     * {@code row} and {@code column}. The column may be the number of columns, after the last one.
+     */
+    public void setPromptMark(int row, int column, int mark) {
+        allocateFullLineIfNecessary(externalToInternalRow(row)).setPromptMark(mark, column);
+    }
+
+    /** Get the shell integration marks of the external {@code row}, a combination of the {@code PROMPT_MARK_*} bits. */
+    public int getPromptMarks(int row) {
+        TerminalRow line = mLines[externalToInternalRow(row)];
+        return line == null ? 0 : line.mPromptMarks;
+    }
+
+    /**
+     * Get the column of the shell integration {@code mark} of the external {@code row}, or -1 if
+     * the row does not have the mark. The column may be the number of columns, after the last one.
+     */
+    public int getPromptMarkColumn(int row, int mark) {
+        TerminalRow line = mLines[externalToInternalRow(row)];
+        return line == null || (line.mPromptMarks & mark) == 0 ? -1 : line.getPromptMarkColumn(mark);
+    }
+
+    /** Remove the shell integration marks of the external rows from {@code startRow} to {@code endRow}, exclusive. */
+    public void clearPromptMarks(int startRow, int endRow) {
+        for (int row = Math.max(startRow, -mActiveTranscriptRows); row < Math.min(endRow, mScreenRows); row++) {
+            TerminalRow line = mLines[externalToInternalRow(row)];
+            if (line != null) line.mPromptMarks = 0;
+        }
+    }
+
+    /**
+     * Copy the shell integration marks in {@code marks} of the old row {@code from} that are at or
+     * before {@code fromColumn}, or all of them if {@code all}, to the external {@code toRow} and
+     * {@code toColumn}. Used by {@link #resize} to move the marks with the text.
+     *
+     * @return The marks in {@code marks} that were not copied.
+     */
+    private int copyPromptMarks(TerminalRow from, int marks, int fromColumn, int toRow, int toColumn, boolean all) {
+        for (int mark = 1; mark <= PROMPT_MARK_ALL; mark <<= 1) {
+            if ((marks & mark) != 0 && (all || from.getPromptMarkColumn(mark) <= fromColumn)) {
+                allocateFullLineIfNecessary(externalToInternalRow(toRow)).setPromptMark(mark, toColumn);
+                marks &= ~mark;
+            }
+        }
+        return marks;
+    }
+
+    /**
      * Resize the screen which this transcript backs. Currently, this only works if the number of columns does not
      * change or the rows expand (that is, it only works when shrinking the number of rows).
      *
@@ -367,8 +433,9 @@ public final class TerminalBuffer {
 
                 TerminalRow oldLine = oldLines[internalOldRow];
                 boolean cursorAtThisRow = externalOldRow == oldCursorRow;
-                // The cursor may only be on a non-null line, which we should not skip:
-                if (oldLine == null || (!(!newCursorPlaced && cursorAtThisRow)) && oldLine.isBlank()) {
+                // The cursor may only be on a non-null line, which we should not skip. A blank line
+                // with shell integration marks is not skipped either, to keep the marks:
+                if (oldLine == null || (!(!newCursorPlaced && cursorAtThisRow)) && oldLine.isBlank() && oldLine.mPromptMarks == 0) {
                     skippedBlankLines++;
                     continue;
                 } else if (skippedBlankLines > 0) {
@@ -399,6 +466,8 @@ public final class TerminalBuffer {
 
                 int currentOldCol = 0;
                 long styleAtCol = 0;
+                // The shell integration marks of the old line that have not been copied yet.
+                int marksToCopy = oldLine.mPromptMarks;
                 for (int i = 0; i < lastNonSpaceIndex; i++) {
                     // Note that looping over java character, not cells.
                     char c = oldLine.mText[i];
@@ -419,6 +488,10 @@ public final class TerminalBuffer {
                         currentOutputExternalColumn = 0;
                     }
 
+                    // Move the marks at this column of the old line to where its character goes:
+                    if (marksToCopy != 0 && displayWidth > 0)
+                        marksToCopy = copyPromptMarks(oldLine, marksToCopy, currentOldCol, currentOutputExternalRow, currentOutputExternalColumn, false);
+
                     int offsetDueToCombiningChar = ((displayWidth <= 0 && currentOutputExternalColumn > 0) ? 1 : 0);
                     int outputColumn = currentOutputExternalColumn - offsetDueToCombiningChar;
                     setChar(outputColumn, currentOutputExternalRow, codePoint, styleAtCol);
@@ -434,6 +507,9 @@ public final class TerminalBuffer {
                         if (justToCursor && newCursorPlaced) break;
                     }
                 }
+                // The marks after the copied text of the old line go after it.
+                if (marksToCopy != 0)
+                    copyPromptMarks(oldLine, marksToCopy, currentOldCol, currentOutputExternalRow, currentOutputExternalColumn, true);
                 // Old row has been copied. Check if we need to insert newline if old line was not wrapping:
                 if (externalOldRow != (oldScreenRows - 1) && !oldLine.mLineWrap) {
                     if (currentOutputExternalRow == mScreenRows - 1) {

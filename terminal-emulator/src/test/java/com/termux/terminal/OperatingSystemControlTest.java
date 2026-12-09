@@ -245,4 +245,75 @@ public class OperatingSystemControlTest extends TerminalTestCase {
 		assertFalse(TerminalEmulator.isConEmuOsc9Command("Done"));
 	}
 
+	private static final int A = TerminalBuffer.PROMPT_MARK_PROMPT_START;
+	private static final int B = TerminalBuffer.PROMPT_MARK_COMMAND_START;
+	private static final int C = TerminalBuffer.PROMPT_MARK_OUTPUT_START;
+	private static final int D = TerminalBuffer.PROMPT_MARK_COMMAND_END;
+
+	public void testPromptMarksOsc133() {
+		withTerminalSized(10, 4);
+		enterString("\033]133;A\007$ \033]133;B\007ls\r\n");
+		enterString("\033]133;C\007out\r\n\033]133;D;0\007\033]133;A;click_events=1\033\\$ ");
+		// The marks don't change the text.
+		assertLinesAre("$ ls      ", "out       ", "$         ", "          ");
+		assertPromptMarks(A | B, C, D | A, 0);
+		TerminalBuffer screen = mTerminal.getScreen();
+		assertEquals(0, screen.getPromptMarkColumn(0, A));
+		assertEquals(2, screen.getPromptMarkColumn(0, B));
+		assertEquals(0, screen.getPromptMarkColumn(1, C));
+		assertEquals(0, screen.getPromptMarkColumn(2, D));
+		assertEquals(-1, screen.getPromptMarkColumn(1, A));
+		assertEquals(-1, screen.getPromptMarkColumn(3, A));
+
+		// The mark of output that ends in the last column is after it.
+		enterString("\033]133;C\007\r\n123456789X\033]133;D;1\007");
+		assertEquals(10, screen.getPromptMarkColumn(3, D));
+	}
+
+	public void testMalformedPromptMarksAreIgnored() {
+		withTerminalSized(10, 2);
+		enterString("\033]133\007\033]133;\007\033]133;X\007\033]133;AB\007\033]133;a\007\033]133;P;k=i\007");
+		enterString("\033]1330;A\007\033]13;A\007\033]133 ;A\007\033]133;A");
+		// The last one is not terminated.
+		assertPromptMarks(0, 0);
+		assertLinesAre("          ", "          ");
+
+		assertEquals(A, TerminalEmulator.getPromptMark("A"));
+		assertEquals(D, TerminalEmulator.getPromptMark("D;130"));
+		assertEquals(0, TerminalEmulator.getPromptMark("Dx"));
+		assertEquals(0, TerminalEmulator.getPromptMark(""));
+		assertEquals(0, TerminalEmulator.getPromptMark("L"));
+	}
+
+	public void testPromptMarksAreNotSetOnAlternateScreen() {
+		withTerminalSized(10, 2);
+		enterString("\033[?1049h\033]133;A\007");
+		assertPromptMarks(0, 0);
+		enterString("\033[?1049l");
+		assertPromptMarks(0, 0);
+		enterString("\033]133;A\007");
+		assertPromptMarks(A, 0);
+	}
+
+	public void testEraseInDisplayClearsPromptMarks() {
+		withTerminalSized(5, 4);
+		enterString("\033]133;A\007a\r\n\033]133;A\007b\r\n\033]133;A\007c\r\n\033]133;A\007d");
+		assertPromptMarks(A, A, A, A);
+		// Erase below: the line of the cursor keeps its mark, as shells erase below the prompt.
+		enterString("\033[2;1H\033[J");
+		assertPromptMarks(A, A, 0, 0);
+		// Erase in line keeps the mark.
+		enterString("\033[2K");
+		assertPromptMarks(A, A, 0, 0);
+		// Erase above.
+		enterString("\033[1J");
+		assertPromptMarks(0, A, 0, 0);
+		// Erase all, like the clear command.
+		enterString("\033[H\033[2J");
+		assertPromptMarks(0, 0, 0, 0);
+		// Reset to initial state.
+		enterString("\033]133;A\007\033c");
+		assertPromptMarks(0, 0, 0, 0);
+	}
+
 }

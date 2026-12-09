@@ -2058,6 +2058,7 @@ public final class TerminalEmulator {
                 reset();
                 mMainBuffer.clearTranscript();
                 blockClear(0, 0, mColumns, mRows);
+                mScreen.clearPromptMarks(0, mRows);
                 setCursorPosition(0, 0);
                 break;
             case 'D': // INDEX
@@ -2202,18 +2203,23 @@ public final class TerminalEmulator {
                 break;
             case 'J': // "${CSI}${0,1,2,3}J" - Erase in Display (ED)
                 // ED ignores the scrolling margins.
+                // The shell integration marks of the erased lines are removed, but not of the line
+                // of the cursor, since shells erase below the cursor when they draw the prompt.
                 switch (getArg0(0)) {
                     case 0: // Erase from the active position to the end of the screen, inclusive (default).
                         blockClear(mCursorCol, mCursorRow, mColumns - mCursorCol);
                         blockClear(0, mCursorRow + 1, mColumns, mRows - (mCursorRow + 1));
+                        mScreen.clearPromptMarks(mCursorRow + 1, mRows);
                         break;
                     case 1: // Erase from start of the screen to the active position, inclusive.
                         blockClear(0, 0, mColumns, mCursorRow);
                         blockClear(0, mCursorRow, mCursorCol + 1);
+                        mScreen.clearPromptMarks(0, mCursorRow);
                         break;
                     case 2: // Erase all of the display - all lines are erased, changed to single-width, and the cursor does not
                         // move..
                         blockClear(0, 0, mColumns, mRows);
+                        mScreen.clearPromptMarks(0, mRows);
                         break;
                     case 3: // Delete all lines saved in the scrollback buffer (xterm etc)
                         mMainBuffer.clearTranscript();
@@ -2775,6 +2781,37 @@ public final class TerminalEmulator {
     }
 
     /**
+     * Get the {@code TerminalBuffer.PROMPT_MARK_*} bit for the text of an `OSC 133` command, or 0 to
+     * ignore it. The text is a letter, optionally followed by `;` and parameters, which are ignored:
+     * `A` prompt start, `B` command start (prompt end), `C` output start and `D[;exitCode]` command
+     * end. Other letters, like the `P`, `L` and `N` extensions, are ignored.
+     * - https://gitlab.freedesktop.org/Per_Bothner/specifications/blob/master/proposals/semantic-prompts.md
+     */
+    static int getPromptMark(@NonNull String textParameter) {
+        if (textParameter.isEmpty() || (textParameter.length() > 1 && textParameter.charAt(1) != ';')) return 0;
+        switch (textParameter.charAt(0)) {
+            case 'A': return TerminalBuffer.PROMPT_MARK_PROMPT_START;
+            case 'B': return TerminalBuffer.PROMPT_MARK_COMMAND_START;
+            case 'C': return TerminalBuffer.PROMPT_MARK_OUTPUT_START;
+            case 'D': return TerminalBuffer.PROMPT_MARK_COMMAND_END;
+            default: return 0;
+        }
+    }
+
+    /**
+     * Mark the row of the cursor with the shell integration mark of an `OSC 133` command, so the
+     * user can move between prompts and copy the output of commands. Only the main screen has
+     * marks: programs on the alternate screen don't have a scroll history to move in.
+     */
+    private void doOscPromptMark(@NonNull String textParameter) {
+        int mark = getPromptMark(textParameter);
+        if (mark == 0 || mScreen != mMainBuffer) return;
+        // If the next character goes to the next line, the mark is after the last column.
+        int column = mAboutToAutoWrap ? mCursorCol + 1 : mCursorCol;
+        mScreen.setPromptMark(mCursorRow, column, mark);
+    }
+
+    /**
      * Do {@link #ESC_OSC}. Check its docs for more info.
      *
      * This handles Set Text Parameters commands.
@@ -2882,6 +2919,9 @@ public final class TerminalEmulator {
             case 9: // Post a notification (iTerm2): "9;$body". ConEmu uses "9;$number;..." for other commands, like progress.
                 if (!isConEmuOsc9Command(textParameter))
                     mSession.onTerminalNotification(null, textParameter);
+                break;
+            case 133: // Shell integration marks (FinalTerm semantic prompts): "133;A", "133;B", "133;C" or "133;D;$exitCode".
+                doOscPromptMark(textParameter);
                 break;
             case 52: // Manipulate Selection Data. Skip the optional first selection parameter(s).
                 int startIndex = textParameter.indexOf(";") + 1;

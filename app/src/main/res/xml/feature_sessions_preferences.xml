@@ -24,6 +24,18 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        app:key="category_shell_integration"
+        app:title="@string/feature_terminal_prompt_marks_category">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="prompt_marks"
+            app:summary="@string/feature_terminal_prompt_marks_summary"
+            app:title="@string/feature_terminal_prompt_marks_title" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
         app:key="category_persistence"
         app:title="@string/feature_sessions_persistence_title">
 
