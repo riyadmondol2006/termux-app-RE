@@ -41,8 +41,10 @@ public class ProcessWaiterTest {
 
     @Test
     public void joinIsBoundedWhenABackgroundChildKeepsTheOutputOpen() throws Exception {
-        // The shell exits at once, but sleep, started in the background, keeps stdout open.
-        Process process = new ProcessBuilder("sh", "-c", "sleep 30 & echo $!").start();
+        // The shell exits soon, but sleep, started in the background, keeps stdout open. The shell
+        // waits a moment after printing the pid: if no thread is reading the output when the process
+        // exits, the JDK reads the rest itself and closes the stream, so the reader would end at once.
+        Process process = new ProcessBuilder("sh", "-c", "sleep 30 & echo $!; sleep 1").start();
         StringBuilder output = new StringBuilder();
         Thread reader = new Thread(() -> {
             try (java.io.InputStream in = process.getInputStream()) {
@@ -55,6 +57,12 @@ public class ProcessWaiterTest {
         reader.setDaemon(true);
         reader.start();
         try {
+            // Only wait for the shell once the reader got the pid, so it is reading when the shell exits.
+            long deadline = System.nanoTime() + 10_000_000_000L;
+            while (System.nanoTime() < deadline) {
+                synchronized (output) { if (output.indexOf("\n") >= 0) break; }
+                Thread.sleep(10);
+            }
             assertEquals(0, process.waitFor());
             long start = System.nanoTime();
             assertFalse(ProcessWaiter.join(300, reader));
