@@ -134,17 +134,21 @@ public final class ClipboardHistoryDialog {
         dialog.show();
     }
 
-    /** Paste {@code text} into the current session, like pasting from the clipboard. */
+    /**
+     * Paste {@code text} into the current session, like pasting from the clipboard, and ask first
+     * if it could run commands as soon as it is pasted.
+     */
     public static void paste(@NonNull TermuxActivity activity, @NonNull String text) {
         TerminalSession session = activity.getCurrentSession();
         if (session == null || !session.isRunning() || session.getEmulator() == null) {
             activity.showToast(activity.getString(R.string.feature_terminal_clipboard_no_session), false);
             return;
         }
-        session.getEmulator().paste(text);
-        // The pasted item is now the most recent one.
-        ClipboardHistory.getInstance(activity).add(text);
-        if (activity.getTerminalView() != null) activity.getTerminalView().requestFocus();
+        PasteGuardDialog.paste(activity, session, text, () -> {
+            // The pasted item is now the most recent one.
+            ClipboardHistory.getInstance(activity).add(text);
+            if (activity.getTerminalView() != null) activity.getTerminalView().requestFocus();
+        });
     }
 
     /** Get the text shown for an item, with leading blank lines and indentation removed. */

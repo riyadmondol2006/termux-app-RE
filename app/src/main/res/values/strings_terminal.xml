@@ -53,4 +53,26 @@
     <string name="feature_terminal_split_new_session">New session</string>
     <string name="feature_terminal_split_divider">Split screen divider. Drag to resize the panes, tap for options.</string>
 
+    <!-- Paste guard -->
+    <string name="feature_terminal_paste_guard_title">Paste into terminal?</string>
+    <string name="feature_terminal_paste_guard_line_breaks">This text has line breaks. The shell may run each line as soon as it is pasted.</string>
+    <string name="feature_terminal_paste_guard_control_characters">This text has control characters, shown as ^ and a letter. They act like key presses, such as Ctrl+C or Enter.</string>
+    <string name="feature_terminal_paste_guard_line_breaks_and_control_characters">This text has line breaks and control characters (shown as ^ and a letter). The shell may run it as soon as it is pasted.</string>
+    <plurals name="feature_terminal_paste_guard_lines">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <plurals name="feature_terminal_paste_guard_lines_truncated">
+        <item quantity="one">Showing the first %1$d of %2$d line</item>
+        <item quantity="other">Showing the first %1$d of %2$d lines</item>
+    </plurals>
+    <string name="feature_terminal_paste_guard_lines_cut">Long lines are shortened</string>
+    <string name="feature_terminal_paste_guard_settings_hint">You can turn off this question in Settings → Keyboard.</string>
+    <string name="feature_terminal_paste_guard_paste">Paste</string>
+    <string name="feature_terminal_paste_guard_paste_one_line">Paste as one line</string>
+    <string name="feature_terminal_paste_guard_header">Paste</string>
+    <string name="feature_terminal_paste_guard_enabled_title">Ask before risky pastes</string>
+    <string name="feature_terminal_paste_guard_enabled_on">Ask before pasting text with line breaks or control characters, unless the program supports bracketed paste. (Default)</string>
+    <string name="feature_terminal_paste_guard_enabled_off">Paste all text without asking.</string>
+
 </resources>

@@ -21,6 +21,7 @@ Hardware shortcuts need a hardware keyboard. Setting `disable-hardware-keyboard-
   - [Terminal search](#terminal-search)
   - [Split screen](#split-screen)
   - [Enhanced copy and paste](#enhanced-copy-and-paste)
+  - [Paste guard](#paste-guard)
 - [Keyboard & input](#keyboard--input)
   - [Command palette](#command-palette)
   - [Quick actions](#quick-actions)
@@ -233,13 +234,34 @@ Terminal selection supports quick word and line selection, and clipboard history
 - Long-press an entry to paste, copy or delete it.
 - Clear all entries or disable clipboard history from its screen.
 
-**Shortcuts:** `Ctrl+Alt+V` pastes.
+**Shortcuts:** `Ctrl+Shift+V` or `Ctrl+Alt+V` pastes. `Ctrl+Shift+C` copies the selected text; without a selection it goes to the terminal as before.
 
 **Related settings:** Clipboard history is enabled by default. Disabling it clears its saved entries.
 
 **Limits:** Double- and triple-tap selection is not used while terminal mouse tracking is active. Clipboard history keeps up to 50 entries, 100,000 characters per item and 500,000 characters in total. Blank or oversized items are not retained. On Android 10 and later, the app cannot generally monitor clipboard changes made while it is in the background.
 
 **Privacy:** Clipboard entries can contain passwords, tokens and other private text. They are stored in private app preferences and excluded from Android backup. Clear or disable clipboard history if you do not want this text retained.
+
+### Paste guard
+
+Paste guard asks before pasting text that would run as soon as it is pasted. Without bracketed paste, a shell treats each line break in pasted text as Enter, so a command copied from a web page can run before you read it. Control characters, like Ctrl+C or Ctrl+O, act as key presses too.
+
+**Open:** Paste as usual: **Paste** in the text selection toolbar, the **PASTE** extra key, `Ctrl+Shift+V`, `Ctrl+Alt+V`, the middle mouse button, **Paste** in the command palette or an entry of **Tools → Clipboard history**. The question appears only when it is needed.
+
+**Main actions:**
+
+- Read the preview, shown in the terminal colors with control characters as `^C`, `^[` and so on, and the number of lines.
+- Choose **Paste** to paste the text as it is.
+- Choose **Paste as one line** to paste it without line breaks: lines are joined with a space, a `\` that continues a line is removed, blank lines, indentation and control characters are dropped. Nothing runs until you press Enter.
+- Choose **Cancel** to paste nothing.
+
+**When it asks:** when the text has a line break or a control character other than tab, and the program in the terminal has not turned on bracketed paste. A single line that ends with a line break asks too, because the line break would run it. Programs that turn on bracketed paste, like the bash, zsh and fish prompts, insert pasted text without running it, so pasting there never asks. It does ask when pasting into a running command, a `read` prompt or a shell without bracketed paste, like `dash`.
+
+**Shortcuts:** `Ctrl+Shift+V` pastes and `Ctrl+Shift+C` copies the selected text, while the terminal has focus.
+
+**Related settings:** **Settings → Keyboard → Ask before risky pastes** turns the question off. It is on by default.
+
+**Limits:** The preview shows the first 12 lines and the first 200 characters of each. Text pasted by the keyboard app itself, like from the clipboard suggestions of Gboard, reaches the terminal as typed text and is not checked. **Insert** and **Run** in the command history and command palette do not ask, since the dialog there already shows the whole command. The floating terminal does not ask.
 
 ## Keyboard & input
 

@@ -109,6 +109,9 @@ public final class TerminalFeaturesController {
         if (mActivity.getProperties() == null || mActivity.getProperties().areHardwareKeyboardShortcutsDisabled())
             return false;
 
+        // Ctrl+Shift+V: paste. Ctrl+Shift+C: copy the selected text, if any.
+        if (onCopyPasteShortcut(event)) return true;
+
         // Ctrl+Shift+F: search.
         if (event.getKeyCode() == KeyEvent.KEYCODE_F && event.isCtrlPressed() && event.isShiftPressed() && !event.isAltPressed()) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0)
@@ -188,6 +191,54 @@ public final class TerminalFeaturesController {
             }
         }
 
+    }
+
+    /** Whether a Ctrl+Shift+C key press copied, so its repeats and release are consumed too. */
+    private boolean mCopyShortcutConsumed;
+
+    /**
+     * Ctrl+Shift+V pastes the clipboard, asking first like the other pastes if the text could run
+     * commands. Ctrl+Shift+C copies the selected text while text is selected, and otherwise goes to
+     * the terminal unchanged. Both only while a terminal has focus, so text fields like the search
+     * bar keep their own shortcuts.
+     *
+     * @return Whether the event was consumed.
+     */
+    private boolean onCopyPasteShortcut(@NonNull KeyEvent event) {
+        int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.KEYCODE_C) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                mCopyShortcutConsumed = false;
+            } else {
+                // Do not send Ctrl+C to the terminal when holding or releasing keys that copied.
+                boolean consumed = mCopyShortcutConsumed;
+                if (event.getAction() == KeyEvent.ACTION_UP) mCopyShortcutConsumed = false;
+                return consumed;
+            }
+        }
+        if (keyCode != KeyEvent.KEYCODE_C && keyCode != KeyEvent.KEYCODE_V) return false;
+        if (!event.isCtrlPressed() || !event.isShiftPressed() || event.isAltPressed()) return false;
+        if (!(mActivity.getCurrentFocus() instanceof TerminalView)) return false;
+        TerminalView terminalView = (TerminalView) mActivity.getCurrentFocus();
+
+        if (keyCode == KeyEvent.KEYCODE_V) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
+                && mActivity.getTermuxTerminalViewClient() != null) {
+                if (terminalView.isSelectingText()) terminalView.stopTextSelectionMode();
+                mActivity.getTermuxTerminalViewClient().doPaste();
+            }
+            return true;
+        }
+
+        // Ctrl+Shift+C key down.
+        if (!terminalView.isSelectingText()) return false;
+        String text = terminalView.getSelectedText();
+        TerminalSession session = terminalView.getCurrentSession();
+        // Like the copy action of the text selection toolbar.
+        if (text != null && session != null) session.onCopyTextToClipboard(text);
+        terminalView.stopTextSelectionMode();
+        mCopyShortcutConsumed = true;
+        return true;
     }
 
     /** Get the text to search for from selected text, its first line, since a match can't span lines. */

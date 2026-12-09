@@ -18,4 +18,16 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory
+        app:key="paste"
+        app:title="@string/feature_terminal_paste_guard_header">
+
+        <SwitchPreferenceCompat
+            app:key="paste_guard_enabled"
+            app:summaryOff="@string/feature_terminal_paste_guard_enabled_off"
+            app:summaryOn="@string/feature_terminal_paste_guard_enabled_on"
+            app:title="@string/feature_terminal_paste_guard_enabled_title" />
+
+    </PreferenceCategory>
+
 </PreferenceScreen>
