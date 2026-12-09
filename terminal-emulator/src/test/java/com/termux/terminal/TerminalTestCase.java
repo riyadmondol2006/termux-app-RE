@@ -220,6 +220,14 @@ public abstract class TerminalTestCase extends TestCase {
 		return this;
 	}
 
+	/** Assert the shell integration marks, a combination of the {@code TerminalBuffer.PROMPT_MARK_*} bits, of each screen row. */
+	public TerminalTestCase assertPromptMarks(int... marks) {
+		assertEquals(marks.length, mTerminal.getScreen().mScreenRows);
+		for (int i = 0; i < marks.length; i++)
+			assertEquals("Prompt marks of row " + i, marks[i], mTerminal.getScreen().getPromptMarks(i));
+		return this;
+	}
+
 	public TerminalTestCase assertLineWraps(boolean... lines) {
 		for (int i = 0; i < lines.length; i++)
 			assertEquals("line=" + i, lines[i], mTerminal.getScreen().mLines[mTerminal.getScreen().externalToInternalRow(i)].mLineWrap);

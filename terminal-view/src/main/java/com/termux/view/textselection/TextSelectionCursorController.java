@@ -133,6 +133,27 @@ public class TextSelectionCursorController implements CursorController {
         onSelectionChanged();
     }
 
+    /**
+     * Select the text from the external row and column ({@code y1}, {@code x1}) to ({@code y2},
+     * {@code x2}), inclusive, and show the selection if it is not shown yet.
+     */
+    public void selectRange(int x1, int y1, int x2, int y2) {
+        mSelX1 = x1;
+        mSelY1 = y1;
+        mSelX2 = x2;
+        mSelY2 = y2;
+        if (isActive()) {
+            onSelectionChanged();
+            return;
+        }
+        // Like show(), without a touch event.
+        mStartHandle.positionAtCursor(mSelX1, mSelY1, true);
+        mEndHandle.positionAtCursor(mSelX2 + 1, mSelY2, true);
+        setActionModeCallBacks();
+        mShowStartTime = System.currentTimeMillis();
+        mIsSelectingText = true;
+    }
+
     /** Select all text of the transcript and the screen, while selecting text. */
     public void selectAll() {
         TerminalBuffer screen = terminalView.mEmulator.getScreen();

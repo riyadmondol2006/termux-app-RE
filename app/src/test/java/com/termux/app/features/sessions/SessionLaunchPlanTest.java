@@ -99,6 +99,47 @@ public class SessionLaunchPlanTest {
     }
 
     @Test
+    public void testPromptMarksUseTheInitScripts() {
+        // The default shell without other automation, which starts like normal sessions without marks.
+        SessionLaunchPlan plan = SessionLaunchPlan.create(PATHS, "/p/usr/bin/bash", true, NO_FILES, 0, true, null);
+        Assert.assertNull(plan.executable);
+        Assert.assertNull(plan.arguments);
+        Assert.assertEquals("1", plan.environment.get(SessionLaunchPlan.ENV_PROMPT_MARKS));
+        Assert.assertEquals("posix", plan.environment.get("SHELLOPTS"));
+        Assert.assertEquals("/p/home/.termux/re/shell/init.bash", plan.environment.get("ENV"));
+        Assert.assertNull(plan.environment.get(SessionLaunchPlan.ENV_NOTIFY_AFTER));
+        Assert.assertNull(plan.environment.get(SessionLaunchPlan.ENV_STARTUP));
+
+        plan = SessionLaunchPlan.create(PATHS, "/p/usr/bin/zsh", false, NO_FILES, 0, true, null);
+        Assert.assertEquals("/p/home/.termux/re/shell/zsh", plan.environment.get("ZDOTDIR"));
+        Assert.assertEquals("1", plan.environment.get(SessionLaunchPlan.ENV_PROMPT_MARKS));
+
+        plan = SessionLaunchPlan.create(PATHS, "/p/usr/bin/fish", true, NO_FILES, 0, true, null);
+        Assert.assertArrayEquals(new String[]{"--init-command", "source '/p/home/.termux/re/shell/init.fish'"}, plan.arguments);
+        Assert.assertEquals("1", plan.environment.get(SessionLaunchPlan.ENV_PROMPT_MARKS));
+
+        // With the switch off, nothing changes.
+        plan = SessionLaunchPlan.create(PATHS, "/p/usr/bin/bash", true, NO_FILES, 0, false, null);
+        Assert.assertTrue(plan.environment.isEmpty());
+    }
+
+    @Test
+    public void testPromptMarksNeedShellHooks() {
+        // sh has no hooks to mark prompts with, so it starts like a normal session.
+        SessionLaunchPlan plan = SessionLaunchPlan.create(PATHS, "/p/usr/bin/sh", true, NO_FILES, 0, true, null);
+        Assert.assertTrue(plan.environment.isEmpty());
+        Assert.assertNull(plan.executable);
+
+        plan = SessionLaunchPlan.create(PATHS, "/p/usr/bin/nu", false, NO_FILES, 0, true, null);
+        Assert.assertTrue(plan.environment.isEmpty());
+
+        // Startup files still use the init script of sh, without marks.
+        plan = SessionLaunchPlan.create(PATHS, "/p/usr/bin/dash", false, FILES, 0, true, null);
+        Assert.assertEquals("/p/home/.termux/re/shell/init.sh", plan.environment.get("ENV"));
+        Assert.assertNull(plan.environment.get(SessionLaunchPlan.ENV_PROMPT_MARKS));
+    }
+
+    @Test
     public void testShellQuote() {
         Assert.assertEquals("'a b'", SessionLaunchPlan.shellQuote("a b"));
         Assert.assertEquals("'it'\\''s'", SessionLaunchPlan.shellQuote("it's"));

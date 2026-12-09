@@ -44,6 +44,9 @@ Hardware shortcuts need a hardware keyboard. Setting `disable-hardware-keyboard-
   - [Floating terminal](#floating-terminal)
   - [Update manager](#update-manager)
   - [Device check](#device-check)
+- [Shell and program integration](#shell-and-program-integration)
+  - [Prompt marks](#prompt-marks)
+  - [Modified keys for programs](#modified-keys-for-programs)
 
 ## Appearance
 
@@ -616,3 +619,40 @@ Device check explains why Android stops shells, which shows up in the terminal a
 **Related settings:** None. The checks read Android settings; they don't change them.
 
 **Limits:** Android doesn't let apps read the phantom process limit, so the screen assumes the default of 32 while the killer is on. To show the real limit, grant the app two permissions from a computer: `adb shell pm grant com.termux.re android.permission.DUMP` and `adb shell pm grant com.termux.re android.permission.PACKAGE_USAGE_STATS`. The terminal line only appears for shells killed by signal 9 by something other than the app; closing a session or **Kill process** don't add it. If Android stops the whole app, its sessions are gone and nothing can be shown. Settings changed with adb can be reset by system updates. Some device makers add their own battery restrictions that the app can't see.
+
+## Shell and program integration
+
+### Prompt marks
+
+Prompt marks let you jump between the prompts of your shell and copy or select what the last command printed, without scrolling and dragging selection handles. Shells mark where each prompt starts, where the output of a command starts and where the command ends, with OSC 133 escape sequences, like in kitty, WezTerm, iTerm2 and Windows Terminal.
+
+**Open:** **Tools → Previous prompt**, **Next prompt**, **Copy last command output** or **Select last command output**. Long-press the terminal and choose **Prompts and output** for the same actions. You can also add them to the command palette's results, quick actions and the toolbar's custom-button page with **Tools → Terminal toolbar → Add action**.
+
+**Main actions:**
+
+- **Previous prompt** scrolls back so the prompt above the top of the terminal is at the top. **Next prompt** scrolls forward to the next one.
+- **Copy last command output** copies the text the last command printed, without its prompt and command line and without trailing blank lines.
+- **Select last command output** selects that text, so you can adjust the selection and copy, share or search it.
+
+**Shortcuts:** `Ctrl+Shift+Up` and `Ctrl+Shift+Down` move to the previous and next prompt. Full-screen programs such as editors still receive these keys.
+
+**Related settings:** **Settings → Sessions → Mark prompts** is on by default. While it is on, new bash, zsh and fish sessions started by the app use the app's shell init scripts, which add the marks from the shell's prompt hooks without changing `PS1`, `PROMPT_COMMAND`, `precmd` and `preexec` functions or fish functions of your own. fish 4.0 and later mark prompts themselves. Turn the setting off to start sessions like before; it applies to new sessions.
+
+**Limits:** Sessions without the marks, such as failsafe sessions, sessions started by plugins or other apps, sessions opened from split screen or the floating terminal, and sh or other shells, show "No prompts found". Full-screen programs on the alternate screen, such as vim and less, have no prompts. Clearing the screen removes the marks of the cleared lines. Rotating or resizing the terminal keeps the marks. If a command's output does not end with a newline, the copied text of a zsh session can include zsh's `%` end-of-line mark. A copied output is limited to 100 KB, like other copies to the clipboard.
+
+### Modified keys for programs
+
+Programs that ask for it get keys such as `Shift+Enter`, `Ctrl+Enter` and `Ctrl+Tab` as their own key codes, instead of the plain `Enter` or `Tab` they send in other terminals. Editors, REPLs and chat-style command-line tools use this, for example to insert a new line with `Shift+Enter` instead of submitting. Termux RE supports the first level of the kitty keyboard protocol, "disambiguate escape codes".
+
+**Open:** Nothing to open. It is used automatically while a program that enabled it is running.
+
+**Main actions:**
+
+- With a hardware keyboard, or the extra keys' `SHIFT`, `CTRL` and `ALT` buttons, press `Enter`, `Tab`, `Backspace` or `Escape` with a modifier.
+- `Ctrl` and `Alt` combinations with letters, digits and `` ` - = [ ] \ ; ' , . / `` are sent so the program can tell them apart, for example `Ctrl+I` from `Tab`.
+
+**Shortcuts:** None of the app's own.
+
+**Related settings:** None. Programs turn it on and off with escape sequences, and each one decides which keys it uses.
+
+**Limits:** Only the first protocol level is supported: key release and repeat events, alternate keys and the other levels are not. `Enter`, `Tab` and `Backspace` without modifiers always send their usual codes, so if a program exits without turning the mode off, you can still type `reset` and press `Enter`. **Reset terminal** in the long-press menu and the end of the session's program also turn it off. Keypad keys and the lock keys are not reported. Without a program that asked for it, every key sends exactly what it did before.

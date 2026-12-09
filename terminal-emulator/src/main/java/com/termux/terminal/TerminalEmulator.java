@@ -181,6 +181,10 @@ public final class TerminalEmulator {
     private static final int ESC_CSI_UNSUPPORTED_PARAMETER_BYTE = 22;
     /** Escape processing: ESC [ <parameter bytes> <intermediate bytes> */
     private static final int ESC_CSI_UNSUPPORTED_INTERMEDIATE_BYTE = 23;
+    /** Escape processing: ESC [ <, for the kitty keyboard protocol, see {@link #doCsiLessThanOrEquals(int)}. */
+    private static final int ESC_CSI_LESSTHAN = 24;
+    /** Escape processing: ESC [ =, for the kitty keyboard protocol, see {@link #doCsiLessThanOrEquals(int)}. */
+    private static final int ESC_CSI_EQUALS = 25;
 
     /** The number of parameter arguments including colon separated sub-parameters. */
     private static final int MAX_ESCAPE_PARAMETERS = 32;
@@ -385,6 +389,14 @@ public final class TerminalEmulator {
 
     /** If the terminal currently has focus, as last set by {@link #onFocusChanged(boolean)}. */
     private boolean mHasFocus = true;
+
+    /**
+     * The kitty keyboard protocol flags of the main and alternate screens, see
+     * {@link #getKeyboardFlags()}: "Terminals must maintain separate stacks for the main and
+     * alternate screens."
+     */
+    private final KeyboardFlags mMainKeyboardFlags = new KeyboardFlags();
+    private final KeyboardFlags mAltKeyboardFlags = new KeyboardFlags();
 
     /**
      * If insert mode (as opposed to replace mode) is active. In insert mode new characters are inserted, pushing
@@ -905,6 +917,10 @@ public final class TerminalEmulator {
                     case ESC_CSI_UNSUPPORTED_PARAMETER_BYTE:
                     case ESC_CSI_UNSUPPORTED_INTERMEDIATE_BYTE:
                         doCsiUnsupportedParameterOrIntermediateByte(b);
+                        break;
+                    case ESC_CSI_LESSTHAN:
+                    case ESC_CSI_EQUALS:
+                        doCsiLessThanOrEquals(b);
                         break;
                     case ESC_CSI_EXCLAMATION:
                         if (b == 'p') { // Soft terminal reset (DECSTR, http://vt100.net/docs/vt510-rm/DECSTR).
@@ -1798,6 +1814,11 @@ public final class TerminalEmulator {
             case '$':
                 continueSequence(ESC_CSI_QUESTIONMARK_ARG_DOLLAR);
                 return;
+            case 'u':
+                // "CSI ? u": query the kitty keyboard protocol flags, see doCsiBiggerThan().
+                if (mArgIndex == 0 && mArgs[0] < 0)
+                    mSession.write("\033[?" + getKeyboardFlags() + "u");
+                break;
             default:
                 parseArg(b);
         }
@@ -1874,6 +1895,9 @@ public final class TerminalEmulator {
                 TerminalBuffer newScreen = setting ? mAltBuffer : mMainBuffer;
                 if (newScreen != mScreen) {
                     boolean resized = !(newScreen.mColumns == mColumns && newScreen.mScreenRows == mRows);
+                    // The alternate screen starts with no keyboard flags, like it starts cleared,
+                    // in case a program that used it before did not pop its flags.
+                    if (setting) mAltKeyboardFlags.reset();
                     if (setting) saveCursor();
                     mScreen = newScreen;
                     if (!setting) {
@@ -1977,9 +2001,114 @@ public final class TerminalEmulator {
                 // (2) enables this feature for keys including the exceptions listed.
                 Logger.logError(mClient, LOG_TAG, "(ignored) CSI > MODIFY RESOURCE: " + getArg0(-1) + " to " + getArg1(-1));
                 break;
+            case 'u':
+                // The progressive enhancement of the kitty keyboard protocol, which lets programs get
+                // keys like Shift+Enter that the legacy encoding can't tell apart from others:
+                // https://sw.kovidgoyal.net/kitty/keyboard-protocol/#progressive-enhancement
+                // Only the "disambiguate escape codes" flag (1) is supported, see
+                // KeyHandler.KEYBOARD_FLAG_DISAMBIGUATE, the other flags are not stored or reported.
+                // * "CSI > flags u": push, "if flags omitted default to zero".
+                // * "CSI < number u": pop, "to pop number entries, defaulting to 1 if unspecified".
+                //   "If a pop request is received that empties the stack, all flags are reset."
+                // * "CSI = flags ; mode u": set the current flags. "The value 1 means all set bits are
+                //   set and all unset bits are reset." "The value 2 means all set bits are set, unset
+                //   bits are left unchanged." "The value 3 means all set bits are reset, unset bits
+                //   are left unchanged." The mode is "optional (defaulting to 1)".
+                // * "CSI ? u": query, "The terminal will reply with: CSI ? flags u".
+                // "If a push request is received and the stack is full, the oldest entry from the
+                // stack must be evicted." The flags are reset by RIS, by soft reset and when the
+                // program of the session ends, and the alternate screen starts with no flags.
+                getCurrentKeyboardFlags().push(getArg(0, 0, false));
+                break;
             default:
                 parseArg(b);
                 break;
+        }
+    }
+
+    /**
+     * Process byte while in the {@link #ESC_CSI_LESSTHAN} or {@link #ESC_CSI_EQUALS} escape state:
+     * "CSI < number u" pops and "CSI = flags ; mode u" sets the kitty keyboard protocol flags, see
+     * {@link #doCsiBiggerThan(int)}. Other sequences are ignored, like before they were supported.
+     */
+    private void doCsiLessThanOrEquals(int b) {
+        if ((b >= '0' && b <= '9') || b == ';' || b == ':') {
+            parseArg(b);
+        } else if (b == 'u') {
+            if (mEscapeState == ESC_CSI_LESSTHAN)
+                getCurrentKeyboardFlags().pop(getArg0(1));
+            else
+                getCurrentKeyboardFlags().set(getArg(0, 0, false), getArg(1, 1, true));
+            finishSequence();
+        } else if (b >= 0x30 && b <= 0x3F) {
+            continueSequence(ESC_CSI_UNSUPPORTED_PARAMETER_BYTE);
+        } else {
+            doCsiUnsupportedParameterOrIntermediateByte(b);
+        }
+    }
+
+    /**
+     * Get the kitty keyboard protocol flags that the program enabled for the current screen, see
+     * {@link KeyHandler#KEYBOARD_FLAG_DISAMBIGUATE}, or 0 for the legacy key encoding.
+     */
+    public int getKeyboardFlags() {
+        return getCurrentKeyboardFlags().get();
+    }
+
+    /** Reset the kitty keyboard protocol flags of both screens, like when the program of the session ended. */
+    public void resetKeyboardFlags() {
+        mMainKeyboardFlags.reset();
+        mAltKeyboardFlags.reset();
+    }
+
+    @NonNull
+    private KeyboardFlags getCurrentKeyboardFlags() {
+        return mScreen == mAltBuffer ? mAltKeyboardFlags : mMainKeyboardFlags;
+    }
+
+    /** A stack of kitty keyboard protocol flags, see {@link #doCsiBiggerThan(int)}. */
+    static final class KeyboardFlags {
+        /** The flags that are supported, the others are not stored. */
+        static final int SUPPORTED_FLAGS = KeyHandler.KEYBOARD_FLAG_DISAMBIGUATE;
+        /** "Terminals should limit the size of the stack as appropriate, to prevent Denial-of-Service attacks." */
+        static final int MAX_ENTRIES = 16;
+
+        /** The flags set before any push are at index 0, the pushed ones from 1 to {@link #mDepth}. */
+        private final int[] mEntries = new int[MAX_ENTRIES + 1];
+        private int mDepth;
+
+        int get() {
+            return mEntries[mDepth];
+        }
+
+        void push(int flags) {
+            if (mDepth == MAX_ENTRIES) {
+                // Evict the oldest pushed entry.
+                System.arraycopy(mEntries, 2, mEntries, 1, MAX_ENTRIES - 1);
+            } else {
+                mDepth++;
+            }
+            mEntries[mDepth] = flags & SUPPORTED_FLAGS;
+        }
+
+        void pop(int count) {
+            mDepth = Math.max(0, mDepth - Math.max(1, count));
+            if (mDepth == 0) mEntries[0] = 0;
+        }
+
+        void set(int flags, int mode) {
+            flags &= SUPPORTED_FLAGS;
+            switch (mode) {
+                case 1: mEntries[mDepth] = flags; break;
+                case 2: mEntries[mDepth] |= flags; break;
+                case 3: mEntries[mDepth] &= ~flags; break;
+                default: break;
+            }
+        }
+
+        void reset() {
+            mDepth = 0;
+            mEntries[0] = 0;
         }
     }
 
@@ -2063,6 +2192,7 @@ public final class TerminalEmulator {
                 reset();
                 mMainBuffer.clearTranscript();
                 blockClear(0, 0, mColumns, mRows);
+                mScreen.clearPromptMarks(0, mRows);
                 setCursorPosition(0, 0);
                 break;
             case 'D': // INDEX
@@ -2207,18 +2337,23 @@ public final class TerminalEmulator {
                 break;
             case 'J': // "${CSI}${0,1,2,3}J" - Erase in Display (ED)
                 // ED ignores the scrolling margins.
+                // The shell integration marks of the erased lines are removed, but not of the line
+                // of the cursor, since shells erase below the cursor when they draw the prompt.
                 switch (getArg0(0)) {
                     case 0: // Erase from the active position to the end of the screen, inclusive (default).
                         blockClear(mCursorCol, mCursorRow, mColumns - mCursorCol);
                         blockClear(0, mCursorRow + 1, mColumns, mRows - (mCursorRow + 1));
+                        mScreen.clearPromptMarks(mCursorRow + 1, mRows);
                         break;
                     case 1: // Erase from start of the screen to the active position, inclusive.
                         blockClear(0, 0, mColumns, mCursorRow);
                         blockClear(0, mCursorRow, mCursorCol + 1);
+                        mScreen.clearPromptMarks(0, mCursorRow);
                         break;
                     case 2: // Erase all of the display - all lines are erased, changed to single-width, and the cursor does not
                         // move..
                         blockClear(0, 0, mColumns, mRows);
+                        mScreen.clearPromptMarks(0, mRows);
                         break;
                     case 3: // Delete all lines saved in the scrollback buffer (xterm etc)
                         mMainBuffer.clearTranscript();
@@ -2325,8 +2460,10 @@ public final class TerminalEmulator {
                 continueSequence(ESC_CSI_BIGGERTHAN);
                 break;
             case '<': // "Esc [ <" -- start of a private parameter byte
+                continueSequence(ESC_CSI_LESSTHAN);
+                break;
             case '=': // "Esc [ =" -- start of a private parameter byte
-                continueSequence(ESC_CSI_UNSUPPORTED_PARAMETER_BYTE);
+                continueSequence(ESC_CSI_EQUALS);
                 break;
             case '`': // Horizontal position absolute (HPA - http://www.vt100.net/docs/vt510-rm/HPA).
                 setCursorColRespectingOriginMode(getArg0(1) - 1);
@@ -2780,6 +2917,37 @@ public final class TerminalEmulator {
     }
 
     /**
+     * Get the {@code TerminalBuffer.PROMPT_MARK_*} bit for the text of an `OSC 133` command, or 0 to
+     * ignore it. The text is a letter, optionally followed by `;` and parameters, which are ignored:
+     * `A` prompt start, `B` command start (prompt end), `C` output start and `D[;exitCode]` command
+     * end. Other letters, like the `P`, `L` and `N` extensions, are ignored.
+     * - https://gitlab.freedesktop.org/Per_Bothner/specifications/blob/master/proposals/semantic-prompts.md
+     */
+    static int getPromptMark(@NonNull String textParameter) {
+        if (textParameter.isEmpty() || (textParameter.length() > 1 && textParameter.charAt(1) != ';')) return 0;
+        switch (textParameter.charAt(0)) {
+            case 'A': return TerminalBuffer.PROMPT_MARK_PROMPT_START;
+            case 'B': return TerminalBuffer.PROMPT_MARK_COMMAND_START;
+            case 'C': return TerminalBuffer.PROMPT_MARK_OUTPUT_START;
+            case 'D': return TerminalBuffer.PROMPT_MARK_COMMAND_END;
+            default: return 0;
+        }
+    }
+
+    /**
+     * Mark the row of the cursor with the shell integration mark of an `OSC 133` command, so the
+     * user can move between prompts and copy the output of commands. Only the main screen has
+     * marks: programs on the alternate screen don't have a scroll history to move in.
+     */
+    private void doOscPromptMark(@NonNull String textParameter) {
+        int mark = getPromptMark(textParameter);
+        if (mark == 0 || mScreen != mMainBuffer) return;
+        // If the next character goes to the next line, the mark is after the last column.
+        int column = mAboutToAutoWrap ? mCursorCol + 1 : mCursorCol;
+        mScreen.setPromptMark(mCursorRow, column, mark);
+    }
+
+    /**
      * Do {@link #ESC_OSC}. Check its docs for more info.
      *
      * This handles Set Text Parameters commands.
@@ -2887,6 +3055,9 @@ public final class TerminalEmulator {
             case 9: // Post a notification (iTerm2): "9;$body". ConEmu uses "9;$number;..." for other commands, like progress.
                 if (!isConEmuOsc9Command(textParameter))
                     mSession.onTerminalNotification(null, textParameter);
+                break;
+            case 133: // Shell integration marks (FinalTerm semantic prompts): "133;A", "133;B", "133;C" or "133;D;$exitCode".
+                doOscPromptMark(textParameter);
                 break;
             case 52: // Manipulate Selection Data. Skip the optional first selection parameter(s).
                 int startIndex = textParameter.indexOf(";") + 1;
@@ -3568,6 +3739,8 @@ public final class TerminalEmulator {
         clearTerminalControlArgs();
         clearOscTypeVariables();
         mITermImage = null;
+
+        resetKeyboardFlags();
     }
 
     public String getSelectedText(int x1, int y1, int x2, int y2) {

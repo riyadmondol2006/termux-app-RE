@@ -75,4 +75,31 @@
     <string name="feature_terminal_paste_guard_enabled_on">Ask before pasting text with line breaks or control characters, unless the program supports bracketed paste. (Default)</string>
     <string name="feature_terminal_paste_guard_enabled_off">Paste all text without asking.</string>
 
+    <!-- Prompt marks: moving between prompts and the output of commands -->
+    <string name="feature_terminal_prompt_previous_title">Previous prompt</string>
+    <string name="feature_terminal_prompt_previous_summary">Scroll back to the prompt of the previous command</string>
+    <string name="feature_terminal_prompt_next_title">Next prompt</string>
+    <string name="feature_terminal_prompt_next_summary">Scroll forward to the prompt of the next command</string>
+    <string name="feature_terminal_output_copy_title">Copy last command output</string>
+    <string name="feature_terminal_output_copy_summary">Copy the text the last command printed</string>
+    <string name="feature_terminal_output_select_title">Select last command output</string>
+    <string name="feature_terminal_output_select_summary">Select the text the last command printed, to adjust and copy it</string>
+    <string name="feature_terminal_prompts_menu">Prompts and output</string>
+    <string name="feature_terminal_prompts_none">No prompts found. Prompts are marked in bash, zsh and fish sessions started by the app while Mark prompts is on in Settings, Sessions.</string>
+    <string name="feature_terminal_prompts_no_previous">No earlier prompt</string>
+    <string name="feature_terminal_prompts_no_next">No later prompt</string>
+    <string name="feature_terminal_prompts_full_screen">Not available while a full-screen program is running</string>
+    <string name="feature_terminal_prompts_no_session">No session</string>
+    <string name="feature_terminal_prompts_failed">Could not do that in this session</string>
+    <string name="feature_terminal_output_none">No command output found</string>
+    <string name="feature_terminal_output_empty">The last command printed nothing</string>
+    <plurals name="feature_terminal_output_copied">
+        <item quantity="one">Copied %d line of output</item>
+        <item quantity="other">Copied %d lines of output</item>
+    </plurals>
+    <string name="feature_terminal_output_copied_truncated">The output is too long for the clipboard, copied its first 100 KB</string>
+    <string name="feature_terminal_prompt_marks_category">Shell integration</string>
+    <string name="feature_terminal_prompt_marks_title">Mark prompts</string>
+    <string name="feature_terminal_prompt_marks_summary">Let bash, zsh and fish mark their prompts and the output of commands, for Previous prompt, Next prompt and Copy last command output. Applies to new sessions.</string>
+
 </resources>

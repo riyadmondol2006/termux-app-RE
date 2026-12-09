@@ -35,6 +35,8 @@ public final class SessionsPreferences {
     public static final String KEY_MANAGE_PROFILES = "manage_profiles";
     public static final String KEY_NEW_SESSION_TILE = "new_session_tile";
 
+    public static final String KEY_PROMPT_MARKS = "prompt_marks";
+
     /** Restoring the session layout is cheap and the data is not sensitive, so it is on by default. */
     public static final boolean DEFAULT_RESTORE_SESSIONS = true;
     /** Transcripts may contain secrets shown in the terminal, so saving them is opt-in. */
@@ -44,6 +46,8 @@ public final class SessionsPreferences {
     public static final boolean DEFAULT_NOTIFICATIONS = true;
     public static final boolean DEFAULT_NOTIFY_COMMANDS = false;
     public static final int DEFAULT_NOTIFY_COMMANDS_SECONDS = 10;
+    /** Prompt marks only add invisible escape sequences around the prompt, so they are on by default. */
+    public static final boolean DEFAULT_PROMPT_MARKS = true;
 
     private SessionsPreferences() {}
 
@@ -80,6 +84,10 @@ public final class SessionsPreferences {
 
     public static int getNotifyCommandsSeconds(@NonNull Context context) {
         return parseInt(get(context).getString(KEY_NOTIFY_COMMANDS_SECONDS, null), DEFAULT_NOTIFY_COMMANDS_SECONDS, 1, 86400);
+    }
+
+    public static boolean isPromptMarksEnabled(@NonNull Context context) {
+        return get(context).getBoolean(KEY_PROMPT_MARKS, DEFAULT_PROMPT_MARKS);
     }
 
     /** Parse {@code value} as an int in the range [{@code min}, {@code max}], or return {@code def}. */

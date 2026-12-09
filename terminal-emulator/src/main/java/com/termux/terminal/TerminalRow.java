@@ -51,6 +51,16 @@ public final class TerminalRow {
     boolean mHasNonOneWidthOrSurrogateChars;
     /** If this row has a {@link TerminalBitmap}. Used for performance only. */
     public boolean mHasTerminalBitmap;
+    /**
+     * The shell integration marks set on this row with OSC 133, a combination of the
+     * {@code TerminalBuffer.PROMPT_MARK_*} bits, or 0. Cleared when the row is cleared for reuse.
+     */
+    byte mPromptMarks;
+    /**
+     * The column of each mark in {@link #mPromptMarks}, 16 bits per mark, at the bit number of the
+     * mark times 16. A column may be the number of columns, for a mark set after the last column.
+     */
+    private long mPromptMarkColumns;
 
     /** Construct a blank row (containing only whitespace, ' ') with a specified style. */
     public TerminalRow(int columns, long style) {
@@ -149,6 +159,21 @@ public final class TerminalRow {
         mSpaceUsed = mColumns;
         mHasNonOneWidthOrSurrogateChars = false;
         mHasTerminalBitmap = false;
+        mPromptMarks = 0;
+    }
+
+    /** Set the shell integration {@code mark}, one of the {@code TerminalBuffer.PROMPT_MARK_*} bits, at {@code column}. */
+    void setPromptMark(int mark, int column) {
+        if (Integer.bitCount(mark) != 1 || (mark & TerminalBuffer.PROMPT_MARK_ALL) == 0) return;
+        int shift = Integer.numberOfTrailingZeros(mark) * 16;
+        long value = Math.max(0, Math.min(column, mColumns));
+        mPromptMarks |= (byte) mark;
+        mPromptMarkColumns = (mPromptMarkColumns & ~(0xFFFFL << shift)) | (value << shift);
+    }
+
+    /** Get the column of the shell integration {@code mark}, which must be set on this row. */
+    int getPromptMarkColumn(int mark) {
+        return (int) ((mPromptMarkColumns >>> (Integer.numberOfTrailingZeros(mark) * 16)) & 0xFFFF);
     }
 
     // https://github.com/steven676/Android-Terminal-Emulator/commit/9a47042620bec87617f0b4f5d50568535668fe26

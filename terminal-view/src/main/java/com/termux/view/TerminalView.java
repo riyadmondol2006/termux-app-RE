@@ -1072,6 +1072,14 @@ public final class TerminalView extends View {
 
         if (mClient.onCodePoint(codePoint, controlDown, mTermSession)) return;
 
+        // A program that enabled the kitty keyboard protocol gets Ctrl and Alt combinations as escape codes.
+        TerminalEmulator emulator = mTermSession.getEmulator();
+        String code = KeyHandler.getCodePointCode(codePoint, controlDown, altDown, emulator == null ? 0 : emulator.getKeyboardFlags());
+        if (code != null) {
+            mTermSession.write(code);
+            return;
+        }
+
         if (controlDown) {
             codePoint = KeyHandler.getCodePointWithCtrl(codePoint);
         }
@@ -1110,7 +1118,8 @@ public final class TerminalView extends View {
             return true;
 
         TerminalEmulator term = mTermSession.getEmulator();
-        String code = KeyHandler.getCode(keyCode, keyMod, term.isCursorKeysApplicationMode(), term.isKeypadApplicationMode());
+        String code = KeyHandler.getCode(keyCode, keyMod, term.isCursorKeysApplicationMode(), term.isKeypadApplicationMode(),
+            term.getKeyboardFlags());
         if (code == null) return false;
         mTermSession.write(code);
         return true;
@@ -1715,6 +1724,21 @@ public final class TerminalView extends View {
 
         showTextSelectionCursors(event);
         mClient.copyModeChanged(isSelectingText());
+
+        invalidate();
+    }
+
+    /**
+     * Select the text from the external row and column ({@code startRow}, {@code startColumn}) to
+     * ({@code endRow}, {@code endColumn}), inclusive, starting text selection if needed, like to
+     * select the output of a command.
+     */
+    public void selectText(int startColumn, int startRow, int endColumn, int endRow) {
+        if (mEmulator == null || !requestFocus()) return;
+
+        boolean wasSelecting = isSelectingText();
+        getTextSelectionCursorController().selectRange(startColumn, startRow, endColumn, endRow);
+        if (!wasSelecting) mClient.copyModeChanged(isSelectingText());
 
         invalidate();
     }

@@ -263,4 +263,91 @@ public class ResizeTest extends TerminalTestCase {
 		resize(5, rows).assertLinesAre("ＱＲ ", "     ", "     ", "     ");
 	}
 
+	private static final int A = TerminalBuffer.PROMPT_MARK_PROMPT_START;
+	private static final int C = TerminalBuffer.PROMPT_MARK_OUTPUT_START;
+	private static final int D = TerminalBuffer.PROMPT_MARK_COMMAND_END;
+
+	/** Get the external row of the line that is {@code text}, in the history or on the screen. */
+	private int findLine(String text) {
+		TerminalBuffer screen = mTerminal.getScreen();
+		for (int row = -screen.getActiveTranscriptRows(); row < screen.mScreenRows; row++) {
+			TerminalRow line = screen.getRowIfAllocated(row);
+			if (line != null && new String(line.mText, 0, line.getSpaceUsed()).equals(text)) return row;
+		}
+		fail("No line '" + text + "'");
+		return 0;
+	}
+
+	public void testPromptMarksSurviveResize() {
+		withTerminalSized(10, 4);
+		enterString("\033]133;A\007$ ls\r\n\033]133;C\007abcdefghij\r\n\033]133;D;0\007\033]133;A\007$ ");
+		assertLinesAre("$ ls      ", "abcdefghij", "$         ", "          ");
+		assertPromptMarks(A, C, D | A, 0);
+		TerminalBuffer screen = mTerminal.getScreen();
+
+		// Fewer columns: the lines are reflowed and the marks move with the text.
+		resize(5, 4);
+		assertEquals(A, screen.getPromptMarks(findLine("$ ls ")));
+		assertEquals(C, screen.getPromptMarks(findLine("abcde")));
+		assertEquals(0, screen.getPromptMarks(findLine("fghij")));
+		assertEquals(D | A, screen.getPromptMarks(findLine("$    ")));
+
+		// More rows: the text moves down from the history.
+		resize(5, 6);
+		assertEquals(A, screen.getPromptMarks(findLine("$ ls ")));
+		assertEquals(D | A, screen.getPromptMarks(findLine("$    ")));
+
+		resize(10, 4);
+		assertEquals(A, screen.getPromptMarks(findLine("$ ls      ")));
+		assertEquals(C, screen.getPromptMarks(findLine("abcdefghij")));
+		int prompt = findLine("$         ");
+		assertEquals(D | A, screen.getPromptMarks(prompt));
+		assertEquals(0, screen.getPromptMarkColumn(prompt, A));
+	}
+
+	public void testPromptMarkColumnsFollowReflow() {
+		withTerminalSized(10, 3);
+		// Output without a newline at the end, then the prompt after it.
+		enterString("\033]133;C\007abcdefgh\033]133;D;0\007\033]133;A\007$ ");
+		resize(4, 3);
+		TerminalBuffer screen = mTerminal.getScreen();
+		assertEquals(C, screen.getPromptMarks(findLine("abcd")));
+		assertEquals(0, screen.getPromptMarks(findLine("efgh")));
+		// The marks were after "h", which is now at the start of the next line, before "$ ".
+		int prompt = findLine("$   ");
+		assertEquals(findLine("efgh") + 1, prompt);
+		assertEquals(D | A, screen.getPromptMarks(prompt));
+		assertEquals(0, screen.getPromptMarkColumn(prompt, D));
+	}
+
+	public void testBlankLineWithPromptMarkIsKeptOnResize() {
+		withTerminalSized(5, 4);
+		// A prompt that starts with an empty line, like PS1='\\n$ '.
+		enterString("\033]133;A\007\r\n$ ");
+		assertPromptMarks(A, 0, 0, 0);
+		resize(4, 4).assertLinesAre("    ", "$   ", "    ", "    ");
+		assertPromptMarks(A, 0, 0, 0);
+	}
+
+	/** Resizing must never fail because of marks, whatever the text and the sizes. */
+	public void testResizeWithPromptMarksDoesNotFail() {
+		java.util.Random random = new java.util.Random(133);
+		String[] pieces = {"\033]133;A\007", "\033]133;B\007", "\033]133;C\007", "\033]133;D;1\007", "abc", "\u4e2d\u6587",
+			"e\u0301", "\r\n", "\033[J", "\033[2J", "\033[H", "\033[?1049h", "\033[?1049l", "      ", "\033[3J"};
+		for (int run = 0; run < 20; run++) {
+			withTerminalSized(2 + random.nextInt(20), 2 + random.nextInt(10));
+			for (int i = 0; i < 300; i++) {
+				enterString(pieces[random.nextInt(pieces.length)]);
+				if (random.nextInt(20) == 0) resize(2 + random.nextInt(20), 2 + random.nextInt(10));
+			}
+			TerminalBuffer screen = mTerminal.getScreen();
+			for (int row = -screen.getActiveTranscriptRows(); row < screen.mScreenRows; row++) {
+				for (int mark = 1; mark <= TerminalBuffer.PROMPT_MARK_ALL; mark <<= 1) {
+					int column = screen.getPromptMarkColumn(row, mark);
+					assertTrue(column >= -1 && column <= screen.mColumns);
+				}
+			}
+		}
+	}
+
 }

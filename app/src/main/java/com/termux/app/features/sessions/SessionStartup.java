@@ -126,7 +126,7 @@ public final class SessionStartup {
             SessionsPreferences.getNotifyCommandsSeconds(context) : 0;
 
         SessionLaunchPlan plan = SessionLaunchPlan.create(PATHS, shell, useLogin, startupFiles, notifyAfter,
-            profile == null ? null : profile.name);
+            SessionsPreferences.isPromptMarksEnabled(context), profile == null ? null : profile.name);
         if ((!plan.environment.isEmpty() || plan.executable != null) && !writeShellFiles(context)) {
             // Without its current init script, bash would stay in POSIX mode without startup files.
             Logger.logError(LOG_TAG, "Failed to write the shell init scripts, starting the session without startup automation");

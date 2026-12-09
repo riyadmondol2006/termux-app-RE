@@ -3,6 +3,7 @@ package com.termux.app.features.terminal;
 import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.SubMenu;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -12,6 +13,7 @@ import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.features.terminal.clipboard.ClipboardHistory;
 import com.termux.app.features.terminal.clipboard.ClipboardHistoryDialog;
+import com.termux.app.features.terminal.marks.PromptMarksFeature;
 import com.termux.app.features.terminal.search.TerminalSearchController;
 import com.termux.app.features.terminal.split.SplitScreenController;
 import com.termux.app.features.terminal.split.SplitTerminalLayout;
@@ -20,8 +22,8 @@ import com.termux.view.TerminalView;
 import com.termux.view.textselection.TextSelectionActionProvider;
 
 /**
- * The terminal view features of a {@link TermuxActivity}: terminal search, split screen and the
- * enhanced copy and paste.
+ * The terminal view features of a {@link TermuxActivity}: terminal search, split screen, the
+ * enhanced copy and paste and prompt marks.
  *
  * The activity and its terminal clients call the {@code on*} hook methods. They do nothing that
  * changes the behaviour of the single terminal view while the features are not used.
@@ -31,6 +33,9 @@ public final class TerminalFeaturesController {
     /** The ids of the items added to the context menu of the terminal, above the ids used by the activity. */
     private static final int CONTEXT_MENU_SEARCH_ID = 1000;
     private static final int CONTEXT_MENU_PASTE_FROM_HISTORY_ID = 1001;
+    private static final int CONTEXT_MENU_PROMPTS_ID = 1002;
+    /** The ids of the prompt marks actions, the action is the id minus this. */
+    private static final int CONTEXT_MENU_PROMPT_ACTIONS_ID = 1003;
 
     /** The ids of the actions added to the text selection toolbar. */
     private static final int SELECTION_ACTION_SEARCH_ID = TextSelectionActionProvider.FIRST_ACTION_ID;
@@ -112,6 +117,9 @@ public final class TerminalFeaturesController {
         // Ctrl+Shift+V: paste. Ctrl+Shift+C: copy the selected text, if any.
         if (onCopyPasteShortcut(event)) return true;
 
+        // Ctrl+Shift+Up and Ctrl+Shift+Down: previous and next prompt.
+        if (PromptMarksFeature.onKeyEvent(mActivity, event)) return true;
+
         // Ctrl+Shift+F: search.
         if (event.getKeyCode() == KeyEvent.KEYCODE_F && event.isCtrlPressed() && event.isShiftPressed() && !event.isAltPressed()) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0)
@@ -146,6 +154,16 @@ public final class TerminalFeaturesController {
     public void onCreateContextMenu(@NonNull Menu menu) {
         menu.add(Menu.NONE, CONTEXT_MENU_SEARCH_ID, Menu.NONE, R.string.feature_terminal_search_action);
         menu.add(Menu.NONE, CONTEXT_MENU_PASTE_FROM_HISTORY_ID, Menu.NONE, R.string.feature_terminal_clipboard_paste_action);
+        addPromptMarksContextMenu(menu);
+    }
+
+    /** Add a submenu with the prompt marks actions, so the context menu gets only one more item. */
+    private void addPromptMarksContextMenu(@NonNull Menu menu) {
+        SubMenu prompts = menu.addSubMenu(Menu.NONE, CONTEXT_MENU_PROMPTS_ID, Menu.NONE, R.string.feature_terminal_prompts_menu);
+        prompts.add(Menu.NONE, CONTEXT_MENU_PROMPT_ACTIONS_ID + PromptMarksFeature.ACTION_PREVIOUS_PROMPT, Menu.NONE, R.string.feature_terminal_prompt_previous_title);
+        prompts.add(Menu.NONE, CONTEXT_MENU_PROMPT_ACTIONS_ID + PromptMarksFeature.ACTION_NEXT_PROMPT, Menu.NONE, R.string.feature_terminal_prompt_next_title);
+        prompts.add(Menu.NONE, CONTEXT_MENU_PROMPT_ACTIONS_ID + PromptMarksFeature.ACTION_COPY_OUTPUT, Menu.NONE, R.string.feature_terminal_output_copy_title);
+        prompts.add(Menu.NONE, CONTEXT_MENU_PROMPT_ACTIONS_ID + PromptMarksFeature.ACTION_SELECT_OUTPUT, Menu.NONE, R.string.feature_terminal_output_select_title);
     }
 
     /** @return Whether {@code item} is an item of the features, which has been handled. */
@@ -156,6 +174,12 @@ public final class TerminalFeaturesController {
                 return true;
             case CONTEXT_MENU_PASTE_FROM_HISTORY_ID:
                 ClipboardHistoryDialog.show(mActivity);
+                return true;
+            case CONTEXT_MENU_PROMPT_ACTIONS_ID + PromptMarksFeature.ACTION_PREVIOUS_PROMPT:
+            case CONTEXT_MENU_PROMPT_ACTIONS_ID + PromptMarksFeature.ACTION_NEXT_PROMPT:
+            case CONTEXT_MENU_PROMPT_ACTIONS_ID + PromptMarksFeature.ACTION_COPY_OUTPUT:
+            case CONTEXT_MENU_PROMPT_ACTIONS_ID + PromptMarksFeature.ACTION_SELECT_OUTPUT:
+                PromptMarksFeature.run(mActivity, item.getItemId() - CONTEXT_MENU_PROMPT_ACTIONS_ID);
                 return true;
             default:
                 return false;

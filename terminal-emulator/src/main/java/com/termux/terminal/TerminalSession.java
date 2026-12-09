@@ -441,6 +441,8 @@ public final class TerminalSession extends TerminalOutput {
             if (msg.what == MSG_PROCESS_EXITED) {
                 int exitCode = (Integer) msg.obj;
                 cleanupResources(exitCode);
+                // The program can't pop its keyboard flags anymore, and Enter closes the session.
+                mEmulator.resetKeyboardFlags();
 
                 String exitDescription = "\r\n[Process completed";
                 if (exitCode > 0) {
