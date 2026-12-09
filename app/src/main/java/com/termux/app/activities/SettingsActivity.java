@@ -410,6 +410,8 @@ public class SettingsActivity extends AppCompatActivity {
                 startActivity(com.termux.app.TermuxActivity.newOpenFeatureIntent(context, "package_repositories")));
             setPreferenceClick("open_all_tools", () ->
                 startActivity(com.termux.app.TermuxActivity.newOpenFeatureIntent(context, com.termux.app.TermuxActivity.OPEN_FEATURE_TOOLS)));
+            setPreferenceClick("open_device_check", () ->
+                com.termux.app.features.system.doctor.DeviceCheckActivity.start(context));
         }
 
         private void setPreferenceClick(@NonNull String key, @NonNull Runnable action) {

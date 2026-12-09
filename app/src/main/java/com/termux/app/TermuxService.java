@@ -110,6 +110,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private PowerManager.WakeLock mWakeLock;
     private WifiManager.WifiLock mWifiLock;
 
+    /** If the wake lock is held, for screens that do not bind to the service, like Device check. */
+    private static volatile boolean sWakeLockHeld;
+
     /** If the user has executed the {@link TERMUX_SERVICE#ACTION_STOP_SERVICE} intent. */
     boolean mWantsToStop = false;
 
@@ -359,6 +362,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         mWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TermuxConstants.TERMUX_APP_NAME.toLowerCase() + ":service-wakelock");
         mWakeLock.acquire();
+        sWakeLockHeld = true;
 
         // http://tools.android.com/tech-docs/lint-in-studio-2-3#TOC-WifiManager-Leak
         WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
@@ -375,6 +379,11 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     }
 
+    /** If the wake lock of the service is held. */
+    public static boolean isWakeLockHeld() {
+        return sWakeLockHeld;
+    }
+
     /** Process action to release Power and Wi-Fi WakeLocks. */
     private void actionReleaseWakeLock(boolean updateNotification) {
         if (mWakeLock == null && mWifiLock == null) {
@@ -388,6 +397,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             mWakeLock.release();
             mWakeLock = null;
         }
+        sWakeLockHeld = false;
 
         if (mWifiLock != null) {
             mWifiLock.release();

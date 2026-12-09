@@ -35,6 +35,26 @@ public class TerminalSessionTest extends TestCase {
 		assertEquals(expected, new String(readQueuedInput(session), StandardCharsets.UTF_8));
 	}
 
+	/** A kill by the app is told apart from a kill by something else, like Android, by the kill hint of the app. */
+	public void testFinishIfRunningIsRemembered() {
+		TerminalSession session = createRunningSession();
+		assertFalse(session.isFinishRequested());
+		session.finishIfRunning();
+		assertTrue(session.isFinishRequested());
+	}
+
+	/** A session whose shell was not started or has finished is not killed, so nothing is remembered. */
+	public void testFinishIfNotRunningIsNotRemembered() {
+		TerminalSession notStarted = new TerminalSession("/bin/sh", "/", new String[0], new String[0], null, null);
+		notStarted.finishIfRunning();
+		assertFalse(notStarted.isFinishRequested());
+
+		TerminalSession finished = createRunningSession();
+		finished.mShellPid = -1;
+		finished.finishIfRunning();
+		assertFalse(finished.isFinishRequested());
+	}
+
 	/** Empty writes, like from pasting only escape characters, should be ignored (termux/termux-app#5119). */
 	public void testEmptyWriteIsIgnored() {
 		TerminalSession session = createRunningSession();

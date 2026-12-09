@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/feature_device_check_action_refresh"
+        android:title="@string/feature_device_check_refresh"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/feature_device_check_action_copy"
+        android:title="@string/feature_device_check_copy_report"
+        app:showAsAction="never" />
+
+</menu>
