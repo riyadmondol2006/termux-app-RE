@@ -61,8 +61,8 @@ import java.util.concurrent.RejectedExecutionException;
  * the shells of the app, like the phantom process killer of Android 12+, with a fix for each
  * problem: a button to the right page of Android settings, or commands to copy.
  *
- * The checks run in the background when the screen is shown, so they also run again when the user
- * comes back from Android settings and after a rotation.
+ * The checks run in the background when the screen is resumed, so they also run again when the
+ * user comes back from Android settings and after a rotation.
  */
 public class DeviceCheckActivity extends AppCompatActivity {
 
@@ -129,9 +129,11 @@ public class DeviceCheckActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onStart() {
-        super.onStart();
+    protected void onResume() {
+        super.onResume();
         // Also after coming back from Android settings, where the user may have fixed something.
+        // Not in onStart(), since some settings, like the battery optimization prompt, are dialogs
+        // that only pause this screen.
         refresh();
     }
 
@@ -227,7 +229,11 @@ public class DeviceCheckActivity extends AppCompatActivity {
         appendStyled(header, result.status.getTag(), new ForegroundColorSpan(getStatusColor(result.status)));
         header.append(' ');
         appendStyled(header, getString(getCheckTitle(result.check)), new StyleSpan(Typeface.BOLD));
-        layout.addView(newText(header));
+        TextView headerView = newText(header);
+        // Screen readers would read the tag as punctuation.
+        headerView.setContentDescription(getString(R.string.feature_device_check_status_description,
+            getString(getStatusDescription(result.status)), getString(getCheckTitle(result.check))));
+        layout.addView(headerView);
 
         // The text below the tag is indented, like the continuation lines of a terminal program.
         LinearLayout body = new LinearLayout(this);
@@ -293,7 +299,7 @@ public class DeviceCheckActivity extends AppCompatActivity {
     @NonNull
     private MaterialButton newButton(@NonNull String label, @NonNull View.OnClickListener listener) {
         MaterialButton button = new MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle);
-        button.setText("[ " + label + " ]");
+        button.setText(getString(R.string.feature_device_check_button, label));
         button.setAllCaps(false);
         button.setTypeface(Typeface.MONOSPACE);
         button.setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SIZE_SP);
@@ -356,6 +362,17 @@ public class DeviceCheckActivity extends AppCompatActivity {
     }
 
     @StringRes
+    private static int getStatusDescription(@NonNull DeviceCheck.Status status) {
+        switch (status) {
+            case OK: return R.string.feature_device_check_status_ok;
+            case PROBLEM: return R.string.feature_device_check_status_problem;
+            case UNKNOWN: return R.string.feature_device_check_status_unknown;
+            case INFO:
+            default: return R.string.feature_device_check_status_info;
+        }
+    }
+
+    @StringRes
     private static int getCheckTitle(@NonNull DeviceCheck.Check check) {
         switch (check) {
             case PHANTOM_PROCESSES: return R.string.feature_device_check_phantom_title;
@@ -386,8 +403,10 @@ public class DeviceCheckActivity extends AppCompatActivity {
         switch (result.finding) {
             case PHANTOM_NOT_APPLICABLE: return getString(R.string.feature_device_check_phantom_not_applicable);
             case PHANTOM_OFF: return getString(R.string.feature_device_check_phantom_off);
-            case PHANTOM_LIMIT_RAISED: return getString(R.string.feature_device_check_phantom_limit_raised, (int) result.amount);
-            case PHANTOM_LIMIT: return getString(R.string.feature_device_check_phantom_limit, (int) result.amount);
+            case PHANTOM_LIMIT_RAISED: return getResources().getQuantityString(R.plurals.feature_device_check_phantom_limit_raised,
+                (int) result.amount, (int) result.amount);
+            case PHANTOM_LIMIT: return getResources().getQuantityString(R.plurals.feature_device_check_phantom_limit,
+                (int) result.amount, (int) result.amount);
             case PHANTOM_ON: return getString(R.string.feature_device_check_phantom_on, (int) result.amount);
             case PHANTOM_UNKNOWN: return getString(R.string.feature_device_check_phantom_unknown);
             case BATTERY_UNRESTRICTED: return getString(R.string.feature_device_check_battery_unrestricted);

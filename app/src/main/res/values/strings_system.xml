@@ -149,6 +149,12 @@
     </plurals>
     <string name="feature_device_check_checked_at">Checked at %1$s. Checks run again when you come back to this screen.</string>
     <string name="feature_device_check_legend">[ok] fine  [!!] problem  [??] unknown  [--] optional</string>
+    <string name="feature_device_check_button">[ %1$s ]</string>
+    <string name="feature_device_check_status_ok">OK</string>
+    <string name="feature_device_check_status_problem">Problem</string>
+    <string name="feature_device_check_status_unknown">Unknown</string>
+    <string name="feature_device_check_status_info">Optional</string>
+    <string name="feature_device_check_status_description">%1$s: %2$s</string>
     <string name="feature_device_check_refresh">Check again</string>
     <string name="feature_device_check_copy_report">Copy report</string>
     <string name="feature_device_check_copied">Copied</string>
@@ -164,8 +170,14 @@
     <string name="feature_device_check_phantom_title">Phantom process killer</string>
     <string name="feature_device_check_phantom_not_applicable">Not on this Android version. It was added in Android 12.</string>
     <string name="feature_device_check_phantom_off">Off. Android does not limit the processes that apps start.</string>
-    <string name="feature_device_check_phantom_limit_raised">On, with the limit raised to %1$d processes. Android can still stop a process that uses a lot of CPU in the background.</string>
-    <string name="feature_device_check_phantom_limit">On, with a limit of %1$d processes. Android stops shells and their programs when all apps together run more than %1$d of them, or when one uses a lot of CPU in the background. This is the usual cause of signal 9.</string>
+    <plurals name="feature_device_check_phantom_limit_raised">
+        <item quantity="one">On, with the limit raised to %1$d process. Android can still stop a process that uses a lot of CPU in the background.</item>
+        <item quantity="other">On, with the limit raised to %1$d processes. Android can still stop a process that uses a lot of CPU in the background.</item>
+    </plurals>
+    <plurals name="feature_device_check_phantom_limit">
+        <item quantity="one">On, with a limit of %1$d process. Android stops shells and their programs when all apps together run more than %1$d of them, or when one uses a lot of CPU in the background. This is the usual cause of signal 9.</item>
+        <item quantity="other">On, with a limit of %1$d processes. Android stops shells and their programs when all apps together run more than %1$d of them, or when one uses a lot of CPU in the background. This is the usual cause of signal 9.</item>
+    </plurals>
     <string name="feature_device_check_phantom_on">On. Android stops shells and their programs when all apps together run more than %1$d of them, unless the limit was raised with adb, or when one uses a lot of CPU in the background. This is the usual cause of signal 9.</string>
     <string name="feature_device_check_phantom_unknown">Its state can\'t be read on this device. If shells end with signal 9, turn it off with one of the fixes below.</string>
     <string name="feature_device_check_phantom_fix_developer_options">Fix: in Developer options, turn on Disable child process restrictions. If Developer options are not shown, tap Build number 7 times in Settings > About phone first.</string>
