@@ -61,6 +61,30 @@ public final class KeyHandler {
     public static final int KEYMOD_SHIFT = 0x20000000;
     public static final int KEYMOD_NUM_LOCK = 0x10000000;
 
+    /**
+     * The "disambiguate escape codes" flag of the kitty keyboard protocol, which programs enable with
+     * {@code CSI > 1 u}, see {@link TerminalEmulator#getKeyboardFlags()}. It is the only flag
+     * supported. From https://sw.kovidgoyal.net/kitty/keyboard-protocol/#disambiguate:
+     *
+     * "Turning on this flag will cause the terminal to report the Esc, alt+key, ctrl+key, ctrl+alt+key,
+     * shift+alt+key keys using CSI u sequences instead of legacy ones. Here key is any ASCII key as
+     * described in Legacy text keys."
+     *
+     * "With this flag turned on, all key events that do not generate text are represented in one of
+     * the following two forms: CSI number; modifier u, CSI 1; modifier [~ABCDEFHPQS]"
+     *
+     * "The only exceptions are the Enter, Tab and Backspace keys which still generate the same bytes
+     * as in legacy mode this is to allow the user to type and execute commands in the shell such as
+     * reset after a program that sets this mode crashes without clearing it."
+     *
+     * Like the kitty terminal, the reference implementation, the exception is for these keys without
+     * modifiers, and for Shift+Tab, which is "CSI Z" in legacy mode: with other modifiers they are
+     * reported with CSI u, like "CSI 13;2u" for Shift+Enter, which is what programs enable the
+     * protocol for. Not supported: the keypad keys, which keep their legacy codes, and the lock
+     * modifiers, which are not reported, as before.
+     */
+    public static final int KEYBOARD_FLAG_DISAMBIGUATE = 1;
+
     private static final Map<String, Integer> TERMCAP_TO_KEYCODE = new HashMap<>();
 
     static {
@@ -185,7 +209,115 @@ public final class KeyHandler {
         return getCode(keyCode, keyMod, cursorKeysApplication, keypadApplication);
     }
 
+    /** Get the code to send for {@code keyCode} with the legacy encoding, as if no keyboard flags were enabled. */
     public static String getCode(int keyCode, int keyMode, boolean cursorApp, boolean keypadApplication) {
+        return getCode(keyCode, keyMode, cursorApp, keypadApplication, 0);
+    }
+
+    /**
+     * Get the code to send for {@code keyCode}.
+     *
+     * @param keyboardFlags The kitty keyboard protocol flags enabled by the program, see
+     *                      {@link #KEYBOARD_FLAG_DISAMBIGUATE}. With 0, the legacy encoding.
+     * @return The code, or {@code null} if the key is not handled here, like text keys.
+     */
+    public static String getCode(int keyCode, int keyMode, boolean cursorApp, boolean keypadApplication, int keyboardFlags) {
+        if ((keyboardFlags & KEYBOARD_FLAG_DISAMBIGUATE) != 0) {
+            String code = getDisambiguatedCode(keyCode, keyMode);
+            if (code != null) return code;
+        }
+        return getLegacyCode(keyCode, keyMode, cursorApp, keypadApplication);
+    }
+
+    /**
+     * Get the code to send for {@code codePoint} typed with Ctrl or Alt, see
+     * {@link #KEYBOARD_FLAG_DISAMBIGUATE}: "CSI key; modifiers u" for the "Legacy text keys"
+     * {@code a-z 0-9 ` - = [ ] \ ; ' , . /}, with the un-shifted key and the Shift modifier for
+     * {@code A-Z}: "the codepoint used is always the lower-case (or more technically, un-shifted)
+     * version of the key".
+     *
+     * @return The code, or {@code null} to send the code point like before: without the flag,
+     * without Ctrl and Alt, or for other code points, like shifted symbols whose key is not known.
+     */
+    public static String getCodePointCode(int codePoint, boolean ctrl, boolean alt, int keyboardFlags) {
+        if ((keyboardFlags & KEYBOARD_FLAG_DISAMBIGUATE) == 0 || (!ctrl && !alt)) return null;
+        int key = codePoint;
+        boolean shift = false;
+        if (key >= 'A' && key <= 'Z') {
+            key += 'a' - 'A';
+            shift = true;
+        } else if (!((key >= 'a' && key <= 'z') || (key >= '0' && key <= '9') || "`-=[]\\;',./".indexOf(key) >= 0)) {
+            return null;
+        }
+        return csiU(key, 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (ctrl ? 4 : 0));
+    }
+
+    /**
+     * Get the code of {@code keyCode} for {@link #KEYBOARD_FLAG_DISAMBIGUATE}, or {@code null} if it
+     * is the legacy code.
+     */
+    private static String getDisambiguatedCode(int keyCode, int keyMode) {
+        // The lock modifiers are not reported.
+        keyMode &= ~KEYMOD_NUM_LOCK;
+        // "the modifier value is encoded as a decimal number which is 1 + actual modifiers", with
+        // shift 0b1, alt 0b10 and ctrl 0b100. 0 here for no modifiers, which are left out.
+        int modifiers = 0;
+        if ((keyMode & KEYMOD_SHIFT) != 0) modifiers |= 1;
+        if ((keyMode & KEYMOD_ALT) != 0) modifiers |= 2;
+        if ((keyMode & KEYMOD_CTRL) != 0) modifiers |= 4;
+        if (modifiers != 0) modifiers++;
+
+        switch (keyCode) {
+            case KEYCODE_ESCAPE:
+            case KEYCODE_BACK:
+                // ESCAPE is "27 u".
+                return csiU(27, modifiers);
+            case KEYCODE_ENTER:
+                // ENTER is "13 u", without modifiers it is the legacy "\r".
+                return modifiers == 0 ? null : csiU(13, modifiers);
+            case KEYCODE_TAB:
+                // TAB is "9 u", without modifiers the legacy "\t" and with Shift the legacy "CSI Z".
+                return modifiers == 0 || keyMode == KEYMOD_SHIFT ? null : csiU(9, modifiers);
+            case KEYCODE_DEL:
+                // BACKSPACE is "127 u", without modifiers it is the legacy "\x7f".
+                return modifiers == 0 ? null : csiU(127, modifiers);
+
+            // "The escape codes above of the form CSI 1 letter will omit the 1 if there are no
+            // modifiers": with modifiers, the codes are the legacy ones, without them there is no
+            // "SS3 letter" form of cursor key mode.
+            case KEYCODE_DPAD_UP:
+                return modifiers == 0 ? "\033[A" : null;
+            case KEYCODE_DPAD_DOWN:
+                return modifiers == 0 ? "\033[B" : null;
+            case KEYCODE_DPAD_RIGHT:
+                return modifiers == 0 ? "\033[C" : null;
+            case KEYCODE_DPAD_LEFT:
+                return modifiers == 0 ? "\033[D" : null;
+            case KEYCODE_MOVE_HOME:
+                return modifiers == 0 ? "\033[H" : null;
+            case KEYCODE_MOVE_END:
+                return modifiers == 0 ? "\033[F" : null;
+            // F1 is "1 P or 11 ~", F2 "1 Q or 12 ~", F4 "1 S or 14 ~", but F3 only "13 ~":
+            // "CSI R conflicts with the Cursor Position Report, so it was removed."
+            case KEYCODE_F1:
+                return modifiers == 0 ? "\033[P" : null;
+            case KEYCODE_F2:
+                return modifiers == 0 ? "\033[Q" : null;
+            case KEYCODE_F3:
+                return modifiers == 0 ? "\033[13~" : "\033[13;" + modifiers + "~";
+            case KEYCODE_F4:
+                return modifiers == 0 ? "\033[S" : null;
+            default:
+                return null;
+        }
+    }
+
+    /** Get "CSI key u", or "CSI key; modifiers u" if {@code modifiers} is not 0. */
+    private static String csiU(int key, int modifiers) {
+        return "\033[" + key + (modifiers == 0 ? "" : ";" + modifiers) + "u";
+    }
+
+    private static String getLegacyCode(int keyCode, int keyMode, boolean cursorApp, boolean keypadApplication) {
         boolean numLockOn = (keyMode & KEYMOD_NUM_LOCK) != 0;
         keyMode &= ~KEYMOD_NUM_LOCK;
         switch (keyCode) {

@@ -232,4 +232,136 @@ public class KeyHandlerTest extends TestCase {
 		assertEquals(0x1F600, KeyHandler.getCodePointWithCtrl(0x1F600));
 	}
 
+	private static final int SHIFT = KeyHandler.KEYMOD_SHIFT;
+	private static final int ALT = KeyHandler.KEYMOD_ALT;
+	private static final int CTRL = KeyHandler.KEYMOD_CTRL;
+	private static final int DISAMBIGUATE = KeyHandler.KEYBOARD_FLAG_DISAMBIGUATE;
+
+	private static String code(int keyCode, int keyMod, boolean cursorApp, int flags) {
+		return KeyHandler.getCode(keyCode, keyMod, cursorApp, false, flags);
+	}
+
+	/** Without keyboard flags, the keys send what they always did. */
+	public void testNoKeyboardFlagsIsLegacy() {
+		assertKeysEquals("\r", code(KeyEvent.KEYCODE_ENTER, 0, false, 0));
+		assertKeysEquals("\r", code(KeyEvent.KEYCODE_ENTER, SHIFT, false, 0));
+		assertKeysEquals("\r", code(KeyEvent.KEYCODE_ENTER, CTRL, false, 0));
+		assertKeysEquals("\033\r", code(KeyEvent.KEYCODE_ENTER, ALT, false, 0));
+		assertKeysEquals("\t", code(KeyEvent.KEYCODE_TAB, 0, false, 0));
+		assertKeysEquals("\t", code(KeyEvent.KEYCODE_TAB, CTRL, false, 0));
+		assertKeysEquals("\033[Z", code(KeyEvent.KEYCODE_TAB, SHIFT, false, 0));
+		assertKeysEquals("\u007f", code(KeyEvent.KEYCODE_DEL, 0, false, 0));
+		assertKeysEquals("\u007f", code(KeyEvent.KEYCODE_DEL, SHIFT, false, 0));
+		assertKeysEquals("\b", code(KeyEvent.KEYCODE_DEL, CTRL, false, 0));
+		assertKeysEquals("\033\u007f", code(KeyEvent.KEYCODE_DEL, ALT, false, 0));
+		assertKeysEquals("\033", code(KeyEvent.KEYCODE_ESCAPE, 0, false, 0));
+		assertKeysEquals("\033", code(KeyEvent.KEYCODE_ESCAPE, SHIFT, false, 0));
+		assertKeysEquals("\033", code(KeyEvent.KEYCODE_BACK, 0, false, 0));
+		assertKeysEquals("\033OA", code(KeyEvent.KEYCODE_DPAD_UP, 0, true, 0));
+		assertKeysEquals("\033OH", code(KeyEvent.KEYCODE_MOVE_HOME, 0, true, 0));
+		assertKeysEquals("\033OP", code(KeyEvent.KEYCODE_F1, 0, false, 0));
+		assertKeysEquals("\033OR", code(KeyEvent.KEYCODE_F3, 0, false, 0));
+		assertKeysEquals("\033[1;2R", code(KeyEvent.KEYCODE_F3, SHIFT, false, 0));
+
+		// The old method and flags 0 are the same for every key and modifiers.
+		for (int keyCode = 0; keyCode <= 400; keyCode++) {
+			for (int keyMod : new int[]{0, SHIFT, ALT, CTRL, SHIFT | ALT, SHIFT | CTRL, ALT | CTRL, SHIFT | ALT | CTRL, KeyHandler.KEYMOD_NUM_LOCK}) {
+				for (boolean cursorApp : new boolean[]{false, true}) {
+					assertEquals(KeyHandler.getCode(keyCode, keyMod, cursorApp, cursorApp),
+						KeyHandler.getCode(keyCode, keyMod, cursorApp, cursorApp, 0));
+				}
+			}
+		}
+
+		// Text keys with Ctrl or Alt are not changed either.
+		for (int codePoint = 0; codePoint < 0x3000; codePoint++) {
+			assertNull(KeyHandler.getCodePointCode(codePoint, true, false, 0));
+			assertNull(KeyHandler.getCodePointCode(codePoint, false, true, 0));
+			assertNull(KeyHandler.getCodePointCode(codePoint, true, true, 0));
+		}
+	}
+
+	/** The "disambiguate escape codes" flag of the kitty keyboard protocol. */
+	public void testDisambiguateFunctionalKeys() {
+		// Enter, Tab and Backspace without modifiers, and Shift+Tab, are not changed.
+		assertKeysEquals("\r", code(KeyEvent.KEYCODE_ENTER, 0, false, DISAMBIGUATE));
+		assertKeysEquals("\t", code(KeyEvent.KEYCODE_TAB, 0, false, DISAMBIGUATE));
+		assertKeysEquals("\033[Z", code(KeyEvent.KEYCODE_TAB, SHIFT, false, DISAMBIGUATE));
+		assertKeysEquals("\u007f", code(KeyEvent.KEYCODE_DEL, 0, false, DISAMBIGUATE));
+		// Num lock is not reported.
+		assertKeysEquals("\r", code(KeyEvent.KEYCODE_ENTER, KeyHandler.KEYMOD_NUM_LOCK, false, DISAMBIGUATE));
+
+		// With modifiers they are reported with CSI u.
+		assertKeysEquals("\033[13;2u", code(KeyEvent.KEYCODE_ENTER, SHIFT, false, DISAMBIGUATE));
+		assertKeysEquals("\033[13;2u", code(KeyEvent.KEYCODE_ENTER, SHIFT | KeyHandler.KEYMOD_NUM_LOCK, false, DISAMBIGUATE));
+		assertKeysEquals("\033[13;3u", code(KeyEvent.KEYCODE_ENTER, ALT, false, DISAMBIGUATE));
+		assertKeysEquals("\033[13;5u", code(KeyEvent.KEYCODE_ENTER, CTRL, false, DISAMBIGUATE));
+		assertKeysEquals("\033[13;6u", code(KeyEvent.KEYCODE_ENTER, CTRL | SHIFT, false, DISAMBIGUATE));
+		assertKeysEquals("\033[13;8u", code(KeyEvent.KEYCODE_ENTER, CTRL | ALT | SHIFT, false, DISAMBIGUATE));
+		assertKeysEquals("\033[9;5u", code(KeyEvent.KEYCODE_TAB, CTRL, false, DISAMBIGUATE));
+		assertKeysEquals("\033[9;6u", code(KeyEvent.KEYCODE_TAB, CTRL | SHIFT, false, DISAMBIGUATE));
+		assertKeysEquals("\033[9;3u", code(KeyEvent.KEYCODE_TAB, ALT, false, DISAMBIGUATE));
+		assertKeysEquals("\033[127;2u", code(KeyEvent.KEYCODE_DEL, SHIFT, false, DISAMBIGUATE));
+		assertKeysEquals("\033[127;3u", code(KeyEvent.KEYCODE_DEL, ALT, false, DISAMBIGUATE));
+		assertKeysEquals("\033[127;5u", code(KeyEvent.KEYCODE_DEL, CTRL, false, DISAMBIGUATE));
+
+		// Escape is always reported with CSI u, also the back button mapped to it.
+		assertKeysEquals("\033[27u", code(KeyEvent.KEYCODE_ESCAPE, 0, false, DISAMBIGUATE));
+		assertKeysEquals("\033[27u", code(KeyEvent.KEYCODE_BACK, 0, false, DISAMBIGUATE));
+		assertKeysEquals("\033[27;2u", code(KeyEvent.KEYCODE_ESCAPE, SHIFT, false, DISAMBIGUATE));
+		assertKeysEquals("\033[27;3u", code(KeyEvent.KEYCODE_ESCAPE, ALT, false, DISAMBIGUATE));
+		assertKeysEquals("\033[27;5u", code(KeyEvent.KEYCODE_ESCAPE, CTRL, false, DISAMBIGUATE));
+
+		// No SS3 forms of cursor key mode, and F3 is CSI 13 ~.
+		assertKeysEquals("\033[A", code(KeyEvent.KEYCODE_DPAD_UP, 0, true, DISAMBIGUATE));
+		assertKeysEquals("\033[B", code(KeyEvent.KEYCODE_DPAD_DOWN, 0, true, DISAMBIGUATE));
+		assertKeysEquals("\033[C", code(KeyEvent.KEYCODE_DPAD_RIGHT, 0, true, DISAMBIGUATE));
+		assertKeysEquals("\033[D", code(KeyEvent.KEYCODE_DPAD_LEFT, 0, true, DISAMBIGUATE));
+		assertKeysEquals("\033[H", code(KeyEvent.KEYCODE_MOVE_HOME, 0, true, DISAMBIGUATE));
+		assertKeysEquals("\033[F", code(KeyEvent.KEYCODE_MOVE_END, 0, true, DISAMBIGUATE));
+		assertKeysEquals("\033[1;2A", code(KeyEvent.KEYCODE_DPAD_UP, SHIFT, true, DISAMBIGUATE));
+		assertKeysEquals("\033[1;5D", code(KeyEvent.KEYCODE_DPAD_LEFT, CTRL, false, DISAMBIGUATE));
+		assertKeysEquals("\033[P", code(KeyEvent.KEYCODE_F1, 0, false, DISAMBIGUATE));
+		assertKeysEquals("\033[Q", code(KeyEvent.KEYCODE_F2, 0, false, DISAMBIGUATE));
+		assertKeysEquals("\033[13~", code(KeyEvent.KEYCODE_F3, 0, false, DISAMBIGUATE));
+		assertKeysEquals("\033[S", code(KeyEvent.KEYCODE_F4, 0, false, DISAMBIGUATE));
+		assertKeysEquals("\033[1;5P", code(KeyEvent.KEYCODE_F1, CTRL, false, DISAMBIGUATE));
+		assertKeysEquals("\033[13;2~", code(KeyEvent.KEYCODE_F3, SHIFT, false, DISAMBIGUATE));
+
+		// Keys that already use the CSI forms, and other keys, are not changed.
+		int[] unchanged = {KeyEvent.KEYCODE_F5, KeyEvent.KEYCODE_F12, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN,
+			KeyEvent.KEYCODE_INSERT, KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_A,
+			KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_NUMPAD_8, KeyEvent.KEYCODE_DPAD_CENTER};
+		for (int keyCode : unchanged) {
+			for (int keyMod : new int[]{0, SHIFT, ALT, CTRL, SHIFT | CTRL}) {
+				assertEquals(KeyHandler.getCode(keyCode, keyMod, true, true), KeyHandler.getCode(keyCode, keyMod, true, true, DISAMBIGUATE));
+			}
+		}
+	}
+
+	public void testDisambiguateTextKeys() {
+		assertKeysEquals("\033[97;5u", KeyHandler.getCodePointCode('a', true, false, DISAMBIGUATE));
+		assertKeysEquals("\033[99;5u", KeyHandler.getCodePointCode('c', true, false, DISAMBIGUATE));
+		assertKeysEquals("\033[97;3u", KeyHandler.getCodePointCode('a', false, true, DISAMBIGUATE));
+		assertKeysEquals("\033[97;7u", KeyHandler.getCodePointCode('a', true, true, DISAMBIGUATE));
+		// Shifted letters are reported with their un-shifted key and Shift.
+		assertKeysEquals("\033[97;4u", KeyHandler.getCodePointCode('A', false, true, DISAMBIGUATE));
+		assertKeysEquals("\033[97;6u", KeyHandler.getCodePointCode('A', true, false, DISAMBIGUATE));
+		assertKeysEquals("\033[49;3u", KeyHandler.getCodePointCode('1', false, true, DISAMBIGUATE));
+		assertKeysEquals("\033[47;5u", KeyHandler.getCodePointCode('/', true, false, DISAMBIGUATE));
+		assertKeysEquals("\033[91;5u", KeyHandler.getCodePointCode('[', true, false, DISAMBIGUATE));
+		assertKeysEquals("\033[92;5u", KeyHandler.getCodePointCode('\\', true, false, DISAMBIGUATE));
+		assertKeysEquals("\033[96;3u", KeyHandler.getCodePointCode('`', false, true, DISAMBIGUATE));
+
+		// Without Ctrl or Alt, text is text.
+		assertNull(KeyHandler.getCodePointCode('a', false, false, DISAMBIGUATE));
+		assertNull(KeyHandler.getCodePointCode('A', false, false, DISAMBIGUATE));
+		// Not legacy text keys: the shifted symbols, whose key is not known, space and other characters.
+		assertNull(KeyHandler.getCodePointCode('$', false, true, DISAMBIGUATE));
+		assertNull(KeyHandler.getCodePointCode('?', true, false, DISAMBIGUATE));
+		assertNull(KeyHandler.getCodePointCode(' ', true, false, DISAMBIGUATE));
+		assertNull(KeyHandler.getCodePointCode('\u00e9', false, true, DISAMBIGUATE));
+		assertNull(KeyHandler.getCodePointCode(27, true, false, DISAMBIGUATE));
+	}
+
 }

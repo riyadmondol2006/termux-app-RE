@@ -41,8 +41,9 @@ Hardware shortcuts need a hardware keyboard. Setting `disable-hardware-keyboard-
   - [System monitor](#system-monitor)
   - [Floating terminal](#floating-terminal)
   - [Update manager](#update-manager)
-- [Shell integration](#shell-integration)
+- [Shell and program integration](#shell-and-program-integration)
   - [Prompt marks](#prompt-marks)
+  - [Modified keys for programs](#modified-keys-for-programs)
 
 ## Appearance
 
@@ -552,7 +553,7 @@ Update manager checks the project's GitHub releases, downloads a suitable APK an
 
 **Limits:** Downloads continue if the screen closes, but only while the current app process remains alive. Advertised size and SHA-256 are validated when supplied; if no checksum is published, the screen says the APK was not checksum-verified. Android still requires installation confirmation and a matching app signature. This is not a silent update or a Play Store update.
 
-## Shell integration
+## Shell and program integration
 
 ### Prompt marks
 
@@ -571,3 +572,20 @@ Prompt marks let you jump between the prompts of your shell and copy or select w
 **Related settings:** **Settings → Sessions → Mark prompts** is on by default. While it is on, new bash, zsh and fish sessions started by the app use the app's shell init scripts, which add the marks from the shell's prompt hooks without changing `PS1`, `PROMPT_COMMAND`, `precmd` and `preexec` functions or fish functions of your own. fish 4.0 and later mark prompts themselves. Turn the setting off to start sessions like before; it applies to new sessions.
 
 **Limits:** Sessions without the marks, such as failsafe sessions, sessions started by plugins or other apps, sessions opened from split screen or the floating terminal, and sh or other shells, show "No prompts found". Full-screen programs on the alternate screen, such as vim and less, have no prompts. Clearing the screen removes the marks of the cleared lines. Rotating or resizing the terminal keeps the marks. If a command's output does not end with a newline, the copied text of a zsh session can include zsh's `%` end-of-line mark. A copied output is limited to 100 KB, like other copies to the clipboard.
+
+### Modified keys for programs
+
+Programs that ask for it get keys such as `Shift+Enter`, `Ctrl+Enter` and `Ctrl+Tab` as their own key codes, instead of the plain `Enter` or `Tab` they send in other terminals. Editors, REPLs and chat-style command-line tools use this, for example to insert a new line with `Shift+Enter` instead of submitting. Termux RE supports the first level of the kitty keyboard protocol, "disambiguate escape codes".
+
+**Open:** Nothing to open. It is used automatically while a program that enabled it is running.
+
+**Main actions:**
+
+- With a hardware keyboard, or the extra keys' `SHIFT`, `CTRL` and `ALT` buttons, press `Enter`, `Tab`, `Backspace` or `Escape` with a modifier.
+- `Ctrl` and `Alt` combinations with letters, digits and `` ` - = [ ] \ ; ' , . / `` are sent so the program can tell them apart, for example `Ctrl+I` from `Tab`.
+
+**Shortcuts:** None of the app's own.
+
+**Related settings:** None. Programs turn it on and off with escape sequences, and each one decides which keys it uses.
+
+**Limits:** Only the first protocol level is supported: key release and repeat events, alternate keys and the other levels are not. `Enter`, `Tab` and `Backspace` without modifiers always send their usual codes, so if a program exits without turning the mode off, you can still type `reset` and press `Enter`. **Reset terminal** in the long-press menu and the end of the session's program also turn it off. Keypad keys and the lock keys are not reported. Without a program that asked for it, every key sends exactly what it did before.

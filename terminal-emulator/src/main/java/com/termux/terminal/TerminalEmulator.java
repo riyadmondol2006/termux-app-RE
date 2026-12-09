@@ -181,6 +181,10 @@ public final class TerminalEmulator {
     private static final int ESC_CSI_UNSUPPORTED_PARAMETER_BYTE = 22;
     /** Escape processing: ESC [ <parameter bytes> <intermediate bytes> */
     private static final int ESC_CSI_UNSUPPORTED_INTERMEDIATE_BYTE = 23;
+    /** Escape processing: ESC [ <, for the kitty keyboard protocol, see {@link #doCsiLessThanOrEquals(int)}. */
+    private static final int ESC_CSI_LESSTHAN = 24;
+    /** Escape processing: ESC [ =, for the kitty keyboard protocol, see {@link #doCsiLessThanOrEquals(int)}. */
+    private static final int ESC_CSI_EQUALS = 25;
 
     /** The number of parameter arguments including colon separated sub-parameters. */
     private static final int MAX_ESCAPE_PARAMETERS = 32;
@@ -385,6 +389,14 @@ public final class TerminalEmulator {
 
     /** If the terminal currently has focus, as last set by {@link #onFocusChanged(boolean)}. */
     private boolean mHasFocus = true;
+
+    /**
+     * The kitty keyboard protocol flags of the main and alternate screens, see
+     * {@link #getKeyboardFlags()}: "Terminals must maintain separate stacks for the main and
+     * alternate screens."
+     */
+    private final KeyboardFlags mMainKeyboardFlags = new KeyboardFlags();
+    private final KeyboardFlags mAltKeyboardFlags = new KeyboardFlags();
 
     /**
      * If insert mode (as opposed to replace mode) is active. In insert mode new characters are inserted, pushing
@@ -900,6 +912,10 @@ public final class TerminalEmulator {
                     case ESC_CSI_UNSUPPORTED_PARAMETER_BYTE:
                     case ESC_CSI_UNSUPPORTED_INTERMEDIATE_BYTE:
                         doCsiUnsupportedParameterOrIntermediateByte(b);
+                        break;
+                    case ESC_CSI_LESSTHAN:
+                    case ESC_CSI_EQUALS:
+                        doCsiLessThanOrEquals(b);
                         break;
                     case ESC_CSI_EXCLAMATION:
                         if (b == 'p') { // Soft terminal reset (DECSTR, http://vt100.net/docs/vt510-rm/DECSTR).
@@ -1793,6 +1809,11 @@ public final class TerminalEmulator {
             case '$':
                 continueSequence(ESC_CSI_QUESTIONMARK_ARG_DOLLAR);
                 return;
+            case 'u':
+                // "CSI ? u": query the kitty keyboard protocol flags, see doCsiBiggerThan().
+                if (mArgIndex == 0 && mArgs[0] < 0)
+                    mSession.write("\033[?" + getKeyboardFlags() + "u");
+                break;
             default:
                 parseArg(b);
         }
@@ -1869,6 +1890,9 @@ public final class TerminalEmulator {
                 TerminalBuffer newScreen = setting ? mAltBuffer : mMainBuffer;
                 if (newScreen != mScreen) {
                     boolean resized = !(newScreen.mColumns == mColumns && newScreen.mScreenRows == mRows);
+                    // The alternate screen starts with no keyboard flags, like it starts cleared,
+                    // in case a program that used it before did not pop its flags.
+                    if (setting) mAltKeyboardFlags.reset();
                     if (setting) saveCursor();
                     mScreen = newScreen;
                     if (!setting) {
@@ -1972,9 +1996,114 @@ public final class TerminalEmulator {
                 // (2) enables this feature for keys including the exceptions listed.
                 Logger.logError(mClient, LOG_TAG, "(ignored) CSI > MODIFY RESOURCE: " + getArg0(-1) + " to " + getArg1(-1));
                 break;
+            case 'u':
+                // The progressive enhancement of the kitty keyboard protocol, which lets programs get
+                // keys like Shift+Enter that the legacy encoding can't tell apart from others:
+                // https://sw.kovidgoyal.net/kitty/keyboard-protocol/#progressive-enhancement
+                // Only the "disambiguate escape codes" flag (1) is supported, see
+                // KeyHandler.KEYBOARD_FLAG_DISAMBIGUATE, the other flags are not stored or reported.
+                // * "CSI > flags u": push, "if flags omitted default to zero".
+                // * "CSI < number u": pop, "to pop number entries, defaulting to 1 if unspecified".
+                //   "If a pop request is received that empties the stack, all flags are reset."
+                // * "CSI = flags ; mode u": set the current flags. "The value 1 means all set bits are
+                //   set and all unset bits are reset." "The value 2 means all set bits are set, unset
+                //   bits are left unchanged." "The value 3 means all set bits are reset, unset bits
+                //   are left unchanged." The mode is "optional (defaulting to 1)".
+                // * "CSI ? u": query, "The terminal will reply with: CSI ? flags u".
+                // "If a push request is received and the stack is full, the oldest entry from the
+                // stack must be evicted." The flags are reset by RIS, by soft reset and when the
+                // program of the session ends, and the alternate screen starts with no flags.
+                getCurrentKeyboardFlags().push(getArg(0, 0, false));
+                break;
             default:
                 parseArg(b);
                 break;
+        }
+    }
+
+    /**
+     * Process byte while in the {@link #ESC_CSI_LESSTHAN} or {@link #ESC_CSI_EQUALS} escape state:
+     * "CSI < number u" pops and "CSI = flags ; mode u" sets the kitty keyboard protocol flags, see
+     * {@link #doCsiBiggerThan(int)}. Other sequences are ignored, like before they were supported.
+     */
+    private void doCsiLessThanOrEquals(int b) {
+        if ((b >= '0' && b <= '9') || b == ';' || b == ':') {
+            parseArg(b);
+        } else if (b == 'u') {
+            if (mEscapeState == ESC_CSI_LESSTHAN)
+                getCurrentKeyboardFlags().pop(getArg0(1));
+            else
+                getCurrentKeyboardFlags().set(getArg(0, 0, false), getArg(1, 1, true));
+            finishSequence();
+        } else if (b >= 0x30 && b <= 0x3F) {
+            continueSequence(ESC_CSI_UNSUPPORTED_PARAMETER_BYTE);
+        } else {
+            doCsiUnsupportedParameterOrIntermediateByte(b);
+        }
+    }
+
+    /**
+     * Get the kitty keyboard protocol flags that the program enabled for the current screen, see
+     * {@link KeyHandler#KEYBOARD_FLAG_DISAMBIGUATE}, or 0 for the legacy key encoding.
+     */
+    public int getKeyboardFlags() {
+        return getCurrentKeyboardFlags().get();
+    }
+
+    /** Reset the kitty keyboard protocol flags of both screens, like when the program of the session ended. */
+    public void resetKeyboardFlags() {
+        mMainKeyboardFlags.reset();
+        mAltKeyboardFlags.reset();
+    }
+
+    @NonNull
+    private KeyboardFlags getCurrentKeyboardFlags() {
+        return mScreen == mAltBuffer ? mAltKeyboardFlags : mMainKeyboardFlags;
+    }
+
+    /** A stack of kitty keyboard protocol flags, see {@link #doCsiBiggerThan(int)}. */
+    static final class KeyboardFlags {
+        /** The flags that are supported, the others are not stored. */
+        static final int SUPPORTED_FLAGS = KeyHandler.KEYBOARD_FLAG_DISAMBIGUATE;
+        /** "Terminals should limit the size of the stack as appropriate, to prevent Denial-of-Service attacks." */
+        static final int MAX_ENTRIES = 16;
+
+        /** The flags set before any push are at index 0, the pushed ones from 1 to {@link #mDepth}. */
+        private final int[] mEntries = new int[MAX_ENTRIES + 1];
+        private int mDepth;
+
+        int get() {
+            return mEntries[mDepth];
+        }
+
+        void push(int flags) {
+            if (mDepth == MAX_ENTRIES) {
+                // Evict the oldest pushed entry.
+                System.arraycopy(mEntries, 2, mEntries, 1, MAX_ENTRIES - 1);
+            } else {
+                mDepth++;
+            }
+            mEntries[mDepth] = flags & SUPPORTED_FLAGS;
+        }
+
+        void pop(int count) {
+            mDepth = Math.max(0, mDepth - Math.max(1, count));
+            if (mDepth == 0) mEntries[0] = 0;
+        }
+
+        void set(int flags, int mode) {
+            flags &= SUPPORTED_FLAGS;
+            switch (mode) {
+                case 1: mEntries[mDepth] = flags; break;
+                case 2: mEntries[mDepth] |= flags; break;
+                case 3: mEntries[mDepth] &= ~flags; break;
+                default: break;
+            }
+        }
+
+        void reset() {
+            mDepth = 0;
+            mEntries[0] = 0;
         }
     }
 
@@ -2326,8 +2455,10 @@ public final class TerminalEmulator {
                 continueSequence(ESC_CSI_BIGGERTHAN);
                 break;
             case '<': // "Esc [ <" -- start of a private parameter byte
+                continueSequence(ESC_CSI_LESSTHAN);
+                break;
             case '=': // "Esc [ =" -- start of a private parameter byte
-                continueSequence(ESC_CSI_UNSUPPORTED_PARAMETER_BYTE);
+                continueSequence(ESC_CSI_EQUALS);
                 break;
             case '`': // Horizontal position absolute (HPA - http://www.vt100.net/docs/vt510-rm/HPA).
                 setCursorColRespectingOriginMode(getArg0(1) - 1);
@@ -3603,6 +3734,8 @@ public final class TerminalEmulator {
         clearTerminalControlArgs();
         clearOscTypeVariables();
         mITermImage = null;
+
+        resetKeyboardFlags();
     }
 
     public String getSelectedText(int x1, int y1, int x2, int y2) {
