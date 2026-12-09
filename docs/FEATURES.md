@@ -72,7 +72,9 @@ Settings has searchable categories and a live terminal preview for appearance ch
 
 **Main actions:**
 
-- Search the visible settings by title or summary.
+- Type in **Search settings and tools** to find any option, wherever it is. The matching Settings rows come first. Below them are matching options from the other screens, such as **Sessions**, **Terminal**, **Keyboard**, **Permissions**, **Advanced / Debugging** and installed plugins, grouped under the screen name. Matching tools from **Tools** come last.
+- Tap a found option to open its screen. The screen scrolls to the option and highlights it briefly. Press back to return to the results. Tap a found tool to open it in the terminal.
+- Clear the search to show all of Settings again.
 - Open **Appearance**, **Terminal**, **Keyboard**, **Sessions**, **Packages**, **Permissions**, **Advanced / Debugging**, installed plugin settings, or **About**.
 - Use **Check for updates now** to check immediately.
 
@@ -80,7 +82,7 @@ Settings has searchable categories and a live terminal preview for appearance ch
 
 **Related settings:** **Check for updates** controls automatic update checks. Release builds check at most once every six hours when the terminal opens.
 
-**Limits:** Root settings search filters the visible category titles and summaries; it does not search inside every subscreen.
+**Limits:** Search matches option names, descriptions and internal keys (for example, `transcript` finds **Save terminal history**). Upper and lower case and accents are ignored. Every word you type must match. Names come before descriptions in the results. Search does not look at option values, such as the entries of a list, or at the settings inside plugin apps. Options a screen does not show are not found, such as settings for plugins that are not installed or the **Display over other apps** permission before Android 10. Options set only in `~/.termux/termux.properties`, such as the bell, are not in Settings, so search cannot find them. The search box is only shown on the main Settings list.
 
 ## Sessions
 
